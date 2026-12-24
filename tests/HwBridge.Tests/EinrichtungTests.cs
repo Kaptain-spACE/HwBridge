@@ -30,6 +30,24 @@ public class AufgabeTests
     [Fact]
     public void Ohne_Ausloeser_startet_nichts_von_selbst() =>
         Assert.DoesNotContain("LogonTrigger", Einrichtung.AufgabeXml("d", Exe, "trennen", Ich, null).ToString());
+
+    [Theory]
+    [InlineData("10", 10)]
+    [InlineData("0", 0)]
+    [InlineData("-532462766", -532462766)]
+    [InlineData("267009", null)] // läuft noch
+    [InlineData("267011", null)] // noch nie gelaufen
+    [InlineData("", null)]
+    public void Ergebnis_einer_Aufgabe_steht_im_siebten_Feld(string feld, int? erwartet) =>
+        Assert.Equal(erwartet, Einrichtung.Endergebnis(
+            $"\"PC\",\"\\HwBridge Kurzauftrag\",\"N/A\",\"Ready\",\"Interactive only\",\"24.12.2026 12:58:50\",\"{feld}\",\"N/A\",\"x.exe\"\r\n"));
+
+    [Fact]
+    public void Der_bisherige_Benutzer_steht_in_der_Aufgabe()
+    {
+        Assert.Equal(Ich, Einrichtung.BenutzerAus(Einrichtung.AufgabeXml("d", Exe, "hintergrund " + Ich, "S-1-5-18", Ich).ToString()));
+        Assert.Null(Einrichtung.BenutzerAus("<Task/>"));
+    }
 }
 
 public class VerbindungTests : IDisposable
@@ -79,29 +97,49 @@ public class VerbindungTests : IDisposable
         Assert.True(Verbindung.AppEintrag(_ordner, Exe, true));
         Assert.Contains("hwbridge", File.ReadAllText(Datei));
         Assert.Equal(Fremd, File.ReadAllText(Datei + ".vor-hwbridge"));
+
+        // Spätere Änderungen lassen die erste Sicherung stehen.
+        Assert.True(Verbindung.AppEintrag(_ordner, Exe, false));
+        Assert.True(Verbindung.AppEintrag(_ordner, Exe, true));
+        Assert.Equal(Fremd, File.ReadAllText(Datei + ".vor-hwbridge"));
     }
 
     [Fact]
-    public void Ohne_Datei_wird_eine_angelegt_und_beim_Austragen_keine()
+    public void Ohne_Datei_wird_eine_angelegt_aber_nie_ein_Ordner()
     {
         Assert.True(Verbindung.AppEintrag(_ordner, Exe, false));
         Assert.Empty(Directory.GetFiles(_ordner));
-        var tiefer = Path.Combine(_ordner, "neu");
-        Assert.True(Verbindung.AppEintrag(tiefer, Exe, true));
-        Assert.True(File.Exists(Path.Combine(tiefer, "claude_desktop_config.json")));
+        Assert.True(Verbindung.AppEintrag(_ordner, Exe, true));
+        Assert.True(File.Exists(Datei));
+
+        var fehlt = Path.Combine(_ordner, "fehlt");
+        Assert.False(Verbindung.AppEintrag(fehlt, Exe, true));
+        Assert.False(Directory.Exists(fehlt));
     }
 
-    [Fact]
-    public void Beide_Arten_der_App_werden_gefunden_und_sonst_keine()
+    [Theory]
+    [InlineData("Claude_pzs8sxrjxfjjc")]
+    [InlineData("AnthropicPBC.Claude_fnn82j28hfe8t")]
+    public void Ort_der_App_vor_und_nach_ihrem_Umzug(string paket)
     {
         string appData = Path.Combine(_ordner, "r"), lokal = Path.Combine(_ordner, "l");
-        Directory.CreateDirectory(appData);
-        Assert.Empty(Verbindung.AppOrdner(appData, lokal));
-        Directory.CreateDirectory(Path.Combine(appData, "Claude"));
-        Directory.CreateDirectory(Path.Combine(lokal, "Packages", "Claude_abc"));
+        (List<string> Orte, bool NieGestartet) Suchen(bool auchVerlassene = false) => Verbindung.AppOrdner(appData, lokal, auchVerlassene);
+        Assert.Equal((0, false), (Suchen().Orte.Count, Suchen().NieGestartet));
+
+        Directory.CreateDirectory(Path.Combine(lokal, "Packages", paket));
         Directory.CreateDirectory(Path.Combine(lokal, "Packages", "Andere_abc"));
-        Assert.Equal([Path.Combine(appData, "Claude"), Path.Combine(lokal, "Packages", "Claude_abc", "LocalCache", "Roaming", "Claude")],
-            Verbindung.AppOrdner(appData, lokal));
+        Assert.Equal((0, true), (Suchen().Orte.Count, Suchen().NieGestartet));
+
+        var alt = Directory.CreateDirectory(Path.Combine(lokal, "Packages", paket, "LocalCache", "Roaming", "Claude")).FullName;
+        Assert.Equal([alt], Suchen().Orte);
+        Assert.False(Suchen().NieGestartet);
+
+        var neu = Directory.CreateDirectory(Path.Combine(lokal, "Claude-Data", paket.ToLowerInvariant())).FullName;
+        Assert.Equal([neu], Suchen().Orte);
+        Assert.Equal([neu, alt], Suchen(auchVerlassene: true).Orte);
+
+        var klassisch = Directory.CreateDirectory(Path.Combine(appData, "Claude")).FullName;
+        Assert.Equal([klassisch, neu], Suchen().Orte);
     }
 
     [Fact]

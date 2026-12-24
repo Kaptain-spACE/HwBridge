@@ -57,7 +57,7 @@ internal sealed class Werkzeuge
     });
 
     [McpServerTool(Name = "read_sensors", Title = "Read sensors", ReadOnly = true, OpenWorld = false)]
-    [Description("Current sensor values with units: temperatures, power, clocks, fans, voltages, load, drive health and more. Without filters it returns everything, which is long; narrow it with the filters.")]
+    [Description("Current sensor values with units: temperatures, power, clocks, fans, voltages, load, drive health and more. USB drives are not read. Without filters it returns everything, which is long; narrow it with the filters.")]
     public static Task<string> ReadSensors(
         [Description("Part of the device name, any letter case, e.g. 'Ryzen', 'RTX', 'SSD'")] string? hardware = null,
         [Description("Part of the sensor name, any letter case, e.g. 'Package', 'Tctl'")] string? name = null,
@@ -98,7 +98,7 @@ internal sealed class Werkzeuge
     });
 
     [McpServerTool(Name = "sample_sensors", Title = "Sample sensors", ReadOnly = true, OpenWorld = false)]
-    [Description("Watches selected sensors for a few seconds and returns first, last, lowest, highest and average value with the time of each extreme. New readings arrive every 2 seconds (drives and memory modules every 10), so shorter spikes stay invisible. At least one filter is required.")]
+    [Description("Watches selected sensors for a few seconds and returns first, last, lowest, highest and average value with the time of each extreme. New readings arrive every 2 seconds (memory modules every 10, drives every 60), so shorter spikes stay invisible. At least one filter is required.")]
     public static Task<string> SampleSensors(
         [Description("Part of the device name, any letter case")] string? hardware = null,
         [Description("Part of the sensor name, any letter case")] string? name = null,

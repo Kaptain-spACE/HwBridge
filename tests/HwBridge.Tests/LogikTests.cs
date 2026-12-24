@@ -95,6 +95,27 @@ public class ProblemeTests
         Assert.Contains(SensorLeser.Probleme(true, "2", [Cpu with { Value = 0 }], []), t => t.Contains("CPU temperature"));
 
     [Fact]
+    public void Eine_gescheiterte_Geraetegruppe_haelt_die_uebrigen_nicht_auf()
+    {
+        var offen = new List<string>();
+        var fehler = new Dictionary<string, string>();
+        SensorLeser.GruppenOeffnen(
+            [("CPU", () => offen.Add("CPU")), ("Graphics", () => throw new InvalidOperationException("kaputt")), ("Drives", () => offen.Add("Drives"))], fehler);
+        Assert.Equal(["CPU", "Drives"], offen);
+        Assert.Equal("Graphics: InvalidOperationException: kaputt", Assert.Single(fehler).Value);
+    }
+
+    [Theory]
+    [InlineData(HardwareType.GpuNvidia, true, true)]
+    [InlineData(HardwareType.GpuAmd, true, true)]
+    [InlineData(HardwareType.GpuNvidia, false, false)]
+    [InlineData(HardwareType.GpuAmd, false, false)]
+    [InlineData(HardwareType.GpuIntel, true, false)]
+    [InlineData(HardwareType.Cpu, true, false)]
+    public void Nur_zusaetzliche_Grafikkarten_ruhen_und_nur_im_Akkubetrieb(HardwareType typ, bool akku, bool ruht) =>
+        Assert.Equal(ruht, SensorLeser.Ruht(typ, akku));
+
+    [Fact]
     public void Geraetefehler_kommen_durch() =>
         Assert.Contains(SensorLeser.Probleme(true, "2", [Cpu], ["SSD: kaputt"]), t => t.Contains("SSD: kaputt"));
 }

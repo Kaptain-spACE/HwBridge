@@ -19,21 +19,19 @@ internal static class Verbindung
 
     public static int Verbinden() => (int)Alle(eintragen: true);
 
-    public static int Trennen()
-    {
-        try { return (int)Alle(eintragen: false); }
-        finally { Einrichtung.TrennenMelden(); }
-    }
+    public static int Trennen() => (int)Alle(eintragen: false);
 
     private static Ergebnis Alle(bool eintragen)
     {
         var ergebnis = Ergebnis.Nichts;
         if (ClaudeFinden() is { } claude)
             ergebnis |= ClaudeCode(claude, eintragen) ? Ergebnis.ClaudeCode : Ergebnis.FehlerCode;
-        foreach (var ordner in AppOrdner(
+        var (orte, nieGestartet) = AppOrdner(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)))
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), auchVerlassene: !eintragen);
+        foreach (var ordner in orte)
             ergebnis |= AppEintrag(ordner, Programm, eintragen) ? Ergebnis.ClaudeApp : Ergebnis.FehlerApp;
+        if (eintragen && nieGestartet) ergebnis |= Ergebnis.FehlerApp;
         return ergebnis;
     }
 
@@ -96,17 +94,30 @@ internal static class Verbindung
         };
     }
 
-    // ---- Claude-App: eine JSON-Datei, je nach Installationsart an einem von zwei Orten.
+    // ---- Claude-App: eine JSON-Datei, je nach Installationsart und Alter der App an verschiedenen Orten.
 
-    internal static List<string> AppOrdner(string appData, string localAppData)
+    /// <summary>
+    /// Nur Ordner, die es schon gibt. Anlegen darf HwBridge keinen: Ist der neue Ordner unter "Claude-Data" da, hält die
+    /// App ihren Umzug dorthin für erledigt und startete ohne die bisherigen Einstellungen.
+    /// Nach dem Umzug bleibt der alte Ordner als leere Hülle stehen; dort einzutragen bliebe ohne Wirkung.
+    /// </summary>
+    internal static (List<string> Orte, bool NieGestartet) AppOrdner(string appData, string localAppData, bool auchVerlassene)
     {
-        var liste = new List<string>();
-        if (Path.Combine(appData, "Claude") is var klassisch && Directory.Exists(klassisch)) liste.Add(klassisch);
-        // Aus dem Store installiert liest die App nur ihre eigene, umgeleitete Kopie.
-        var pakete = new DirectoryInfo(Path.Combine(localAppData, "Packages"));
-        if (pakete.Exists)
-            liste.AddRange(pakete.EnumerateDirectories("Claude_*").Select(p => Path.Combine(p.FullName, "LocalCache", "Roaming", "Claude")));
-        return liste;
+        var orte = new List<string>();
+        var nieGestartet = false;
+        if (Path.Combine(appData, "Claude") is var klassisch && Directory.Exists(klassisch)) orte.Add(klassisch);
+        foreach (var paket in new[] { "Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t" })
+        {
+            var neu = Path.Combine(localAppData, "Claude-Data", paket.ToLowerInvariant());
+            var imPaket = Path.Combine(localAppData, "Packages", paket);
+            var alt = Path.Combine(imPaket, "LocalCache", "Roaming", "Claude");
+            var gibtNeu = Directory.Exists(neu);
+            if (gibtNeu) orte.Add(neu);
+            if (Directory.Exists(alt) && (!gibtNeu || auchVerlassene)) orte.Add(alt);
+            else if (!gibtNeu && Directory.Exists(imPaket)) nieGestartet = true;
+        }
+        // Hat die App ihre Daten im gewöhnlichen Ordner, braucht es den im Paket nicht.
+        return (orte, nieGestartet && orte.Count == 0);
     }
 
     internal static bool AppEintrag(string ordner, string programm, bool eintragen)
@@ -120,10 +131,11 @@ internal static class Verbindung
             if (Aendern(alt, programm, eintragen) is not { } neu) return false;
             if (neu == alt) return true;
 
-            Directory.CreateDirectory(ordner);
             var vorlaeufig = datei + ".neu";
+            // Nur die erste Sicherung zeigt den Stand vor HwBridge.
+            var sicherung = datei + ".vor-hwbridge";
             File.WriteAllText(vorlaeufig, neu, new UTF8Encoding(false));
-            if (vorhanden) File.Replace(vorlaeufig, datei, datei + ".vor-hwbridge");
+            if (vorhanden) File.Replace(vorlaeufig, datei, File.Exists(sicherung) ? null : sicherung);
             else File.Move(vorlaeufig, datei);
             return true;
         }

@@ -9,11 +9,15 @@ switch (args)
     case ["hintergrund", var sid]:
         return await Hintergrund.LaufenAsync(sid);
 
-    // Diese vier ruft das Setup auf: die ersten beiden mit Adminrechten, die anderen als normaler Benutzer.
-    case ["einrichten"]:
-        return Hintergrund.NurEigeneBibliotheken() ? Einrichtung.Einrichten() : 5;
+    // Diese drei ruft das Setup mit Adminrechten auf.
+    case ["einrichten", .. var mehr]:
+        return Hintergrund.NurEigeneBibliotheken() ? Einrichtung.Einrichten(uebernehmen: mehr is ["uebernehmen"]) : 5;
+    case ["als-benutzer", ("verbinden" or "pruefen") and var auftrag]:
+        return Hintergrund.NurEigeneBibliotheken() ? Einrichtung.AlsBenutzer(auftrag) : 5;
     case ["abbauen"]:
         return Hintergrund.NurEigeneBibliotheken() ? Einrichtung.Abbauen() : 5;
+
+    // Diese drei laufen als normaler Benutzer, angestoßen über Einrichtung.AlsBenutzer.
     case ["verbinden"]:
         return Verbindung.Verbinden();
     case ["trennen"]:

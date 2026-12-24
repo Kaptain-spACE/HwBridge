@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace HwBridge;
@@ -12,18 +12,24 @@ namespace HwBridge;
 /// </summary>
 internal static partial class Einrichtung
 {
-    public const string Dienst = "HwBridge", SymbolAufgabe = "HwBridge Symbol", TrennenAufgabe = "HwBridge Trennen";
-    private const string FertigSignal = @"Local\HwBridge.Getrennt";
+    public const string Dienst = "HwBridge", SymbolAufgabe = "HwBridge Symbol", KurzAufgabe = "HwBridge Kurzauftrag";
+    public const int AndererBenutzer = 3;
     private const string SystemKonto = "S-1-5-18";
 
     private static readonly string Programm = Path.Combine(AppContext.BaseDirectory, "HwBridge.exe");
     private static readonly string Aufgabenplaner = Path.Combine(Environment.SystemDirectory, "schtasks.exe");
 
-    public static int Einrichten()
+    /// <summary>0 = eingerichtet, 1 = Fehler, 3 = gehört schon einem anderen Benutzer und bleibt so.</summary>
+    public static int Einrichten(bool uebernehmen)
     {
         try
         {
             var benutzer = SitzungsBenutzer();
+            if (!uebernehmen && BisherigerBenutzer() is { } bisher && bisher != benutzer.Value)
+            {
+                Aufgabe("/run", "/tn", Dienst);
+                return AndererBenutzer;
+            }
             // Der Dienst läuft als Systemkonto, nicht als Benutzer mit Adminrechten: Dessen Umgebungsvariablen
             // kann jedes Programm ändern und darüber Code in .NET-Programme laden.
             Anlegen(Dienst, AufgabeXml("Liest Hardware-Sensoren für die MCP-Schnittstelle HwBridge (nur lesend).",
@@ -44,8 +50,8 @@ internal static partial class Einrichtung
     public static int Abbauen()
     {
         // Jeder Schritt für sich: Ein Fehler soll das Entfernen nicht aufhalten.
-        Versuchen(KiProgrammeTrennen);
-        foreach (var name in new[] { SymbolAufgabe, Dienst, TrennenAufgabe })
+        Versuchen(() => AlsBenutzer("trennen"));
+        foreach (var name in new[] { SymbolAufgabe, Dienst })
         {
             Versuchen(() => Aufgabe("/end", "/tn", name));
             Versuchen(() => Aufgabe("/delete", "/tn", name, "/f"));
@@ -55,25 +61,47 @@ internal static partial class Einrichtung
     }
 
     /// <summary>
-    /// Die Einträge liegen im Profil des Benutzers. Dort schreibt nie der Teil mit Adminrechten, sonst könnte
-    /// ein untergeschobener Verweis ihn auf fremde Dateien lenken. Also kurz eine Aufgabe als Benutzer.
+    /// Führt einen Auftrag als der angemeldete Benutzer ohne Adminrechte aus und liefert dessen Ergebnis, -1 bei Zeitablauf.
+    /// Der Teil mit Adminrechten darf im Profil des Benutzers weder schreiben noch von dort etwas starten, sonst
+    /// könnte ein untergeschobener Verweis oder ein falsches claude.cmd die Rechte nutzen. Über eine kurze Aufgabe
+    /// stimmt das Konto auch, wenn das Setup mit „Als Administrator ausführen“ gestartet wurde.
     /// </summary>
-    private static void KiProgrammeTrennen()
+    public static int AlsBenutzer(string auftrag)
     {
-        var benutzer = SitzungsBenutzer();
-        var rechte = new EventWaitHandleSecurity();
-        rechte.AddAccessRule(new EventWaitHandleAccessRule(benutzer, EventWaitHandleRights.Modify | EventWaitHandleRights.Synchronize, AccessControlType.Allow));
-        using var fertig = EventWaitHandleAcl.Create(false, EventResetMode.ManualReset, FertigSignal, out _, rechte);
-        Anlegen(TrennenAufgabe, AufgabeXml("Entfernt HwBridge aus den KI-Programmen.", Programm, "trennen", benutzer.Value, null));
-        Aufgabe("/run", "/tn", TrennenAufgabe);
-        fertig.WaitOne(TimeSpan.FromSeconds(45));
+        Anlegen(KurzAufgabe, AufgabeXml("Kurzer Auftrag des HwBridge-Setups.", Programm, auftrag, SitzungsBenutzer().Value, null));
+        try
+        {
+            Aufgabe("/run", "/tn", KurzAufgabe);
+            for (var schluss = DateTime.UtcNow.AddSeconds(60); DateTime.UtcNow < schluss; Thread.Sleep(300))
+                if (Endergebnis(Aufgabe("/query", "/tn", KurzAufgabe, "/v", "/fo", "csv", "/nh")) is { } ergebnis) return ergebnis;
+            Aufgabe("/end", "/tn", KurzAufgabe);
+            return -1;
+        }
+        finally
+        {
+            Versuchen(() => Aufgabe("/delete", "/tn", KurzAufgabe, "/f"));
+        }
     }
 
-    public static void TrennenMelden()
+    /// <summary>Das siebte Feld ist das letzte Ergebnis, in jeder Windows-Sprache. Null, solange die Aufgabe noch läuft.</summary>
+    internal static int? Endergebnis(string csvZeile)
     {
-        if (EventWaitHandleAcl.TryOpenExisting(FertigSignal, EventWaitHandleRights.Modify, out var fertig))
-            using (fertig) fertig.Set();
+        const int laeuft = 0x41301, nieGelaufen = 0x41303, eingereiht = 0x41325;
+        var felder = csvZeile.Trim().Trim('"').Split("\",\"");
+        return felder.Length > 6 && int.TryParse(felder[6], out var wert) && wert is not (laeuft or nieGelaufen or eingereiht) ? wert : null;
     }
+
+    private static string? BisherigerBenutzer()
+    {
+        try { return BenutzerAus(Aufgabe("/query", "/tn", Dienst, "/xml")); }
+        catch (InvalidOperationException) { return null; } // Die Aufgabe gibt es noch nicht.
+    }
+
+    internal static string? BenutzerAus(string aufgabeXml) =>
+        BenutzerImAufruf().Match(aufgabeXml) is { Success: true } fund ? fund.Groups[1].Value : null;
+
+    [GeneratedRegex(@"hintergrund (S-[\d-]+)")]
+    private static partial Regex BenutzerImAufruf();
 
     /// <summary>Aufbau wie von der Windows-Aufgabenplanung verlangt. Ohne Auslöser startet die Aufgabe nur auf Zuruf.</summary>
     internal static XDocument AufgabeXml(string beschreibung, string programm, string argumente, string kontoSid, string? anmeldungVon)
@@ -110,7 +138,7 @@ internal static partial class Einrichtung
         finally { File.Delete(datei); }
     }
 
-    private static void Aufgabe(params string[] argumente)
+    private static string Aufgabe(params string[] argumente)
     {
         using var p = Process.Start(new ProcessStartInfo(Aufgabenplaner, argumente)
         {
@@ -121,6 +149,7 @@ internal static partial class Einrichtung
         p.WaitForExit();
         ausgabe.Wait();
         if (p.ExitCode != 0) throw new InvalidOperationException($"schtasks {argumente[0]} {argumente[2]}: {fehler.Trim()}");
+        return ausgabe.Result;
     }
 
     private static void Versuchen(Action schritt)

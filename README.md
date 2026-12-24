@@ -26,7 +26,7 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Program.cs`):
 
 - `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
-  Liest alle 2 Sekunden (Laufwerke und RAM-Riegel alle 10) und schreibt den letzten Stand in eine Named Pipe.
+  Liest alle 2 Sekunden (RAM-Riegel alle 10, Laufwerke jede Minute) und schreibt den letzten Stand in eine Named Pipe.
   Nimmt selbst keine Eingaben an.
 - `HwBridge.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
@@ -48,8 +48,10 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 - Der Hintergrundteil läuft als Systemkonto, damit Programme des Benutzers ihm nicht über Umgebungsvariablen
   (`DOTNET_STARTUP_HOOKS`, `CORECLR_PROFILER`, `DOTNET_ROOT`) Code unterschieben können. Der Programmordner ist nur für
   Admins beschreibbar, und Bibliotheken lädt der Hintergrundteil nur von dort und aus Windows, nie über den Suchpfad.
-- Lüftersteuerungen und Netzteile mit USB-Anschluss werden nicht abgefragt, damit der Teil mit Systemrechten keine Daten
-  angesteckter Geräte verarbeitet. Einschalten: `IsControllerEnabled` und `IsPsuEnabled` in `SensorLeser.cs`.
+- Lüftersteuerungen und Netzteile mit USB-Anschluss werden nicht abgefragt, damit der Teil mit Systemrechten möglichst
+  wenig mit angesteckten Geräten zu tun hat. Einschalten: `IsControllerEnabled` und `IsPsuEnabled` in `SensorLeser.cs`.
+- USB-Laufwerke werden nicht ausgelesen, weil die Bibliothek sie sonst bei jeder Abfrage weckt. Beim Start und beim Anstecken
+  stellt sie einmal fest, was es für ein Laufwerk ist; das lässt sich nicht abschalten.
 - Programm-, Geräte- und Treibernamen stammen von Fremden. Unsichtbare Zeichen, Zeilenumbrüche und Überlänge werden
   entfernt, und die Anleitung sagt der KI, dass darin keine Anweisungen stehen. Das erschwert Missbrauch, verhindert ihn
   aber nicht sicher.
@@ -67,9 +69,11 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 1. installiert das Programm nach `C:\Program Files\HwBridge`,
 2. lädt nach Rückfrage den Treiber PawnIO vom Hersteller, geprüft gegen eine feste Prüfsumme, falls er fehlt,
 3. richtet Autostart und Symbol ein und startet beides,
-4. trägt HwBridge in Claude Code und die Claude-App ein, wenn sie installiert sind. Andere Einträge bleiben erhalten, von der
+4. trägt HwBridge als normaler Benutzer in Claude Code und die Claude-App ein, wenn sie installiert sind. Andere Einträge bleiben erhalten, von der
    Datei der Claude-App bleibt eine Sicherung (`claude_desktop_config.json.vor-hwbridge`),
 5. zeigt, was geklappt hat, und den Eintrag für andere KI-Programme.
+
+HwBridge arbeitet je PC für einen Benutzer. Richtet es ein zweiter ein, fragt das Setup nach.
 
 Aktualisieren: neueres Setup starten, danach offene KI-Programme neu starten. Entfernen: Windows → Installierte Apps. Das
 nimmt auch die Einträge in den KI-Programmen zurück; PawnIO bleibt, weil andere Programme ihn nutzen können.
@@ -93,6 +97,8 @@ Die Versionsnummer steht nur in `src/HwBridge/HwBridge.csproj`, Adresse und Prü
 - **Kernspannung „VID“ bei Ryzen 7000 bis 9000** rechnet die Bibliothek mit einer alten Formel. Der Wert wird weggelassen.
 - **Vcore auf dem ASRock B650 PG Lightning** kommt doppelt so hoch an und wird mit 0,5 korrigiert (gegen HWMonitor
   geprüft, am Wert vermerkt). Auf anderen unbekannten Boards ist derselbe Fehler möglich.
+- **NVIDIA- und AMD-Grafik im Akkubetrieb** wird nicht gelesen, damit die Karte schlafen kann. Die Werte sind dann
+  „unavailable“ mit Hinweis.
 - **Board-Kanäle ohne Namen** („Voltage #2“, „Fan #1“) werden unverändert durchgereicht.
 
 Alle Sonderfälle stehen in `src/HwBridge/Einordnung.cs`.

@@ -17,6 +17,14 @@ if (Test-Path $programm) { Remove-Item -LiteralPath $programm -Recurse -Force }
 dotnet publish $projekt -c Release --self-contained true -o $programm --nologo -v q
 if ($LASTEXITCODE) { throw 'Bau fehlgeschlagen.' }
 
+# Vor dem Weitergeben: Der Pfad dieses PCs samt Benutzername darf nicht mit hinaus.
+foreach ($datei in Get-ChildItem $programm -Filter 'HwBridge.*' | Where-Object Extension -ne '.pdb') {
+    $inhalt = [IO.File]::ReadAllBytes($datei.FullName)
+    foreach ($art in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
+        if ($art.GetString($inhalt).Contains($env:USERPROFILE)) { throw "$($datei.Name) enthaelt $env:USERPROFILE" }
+    }
+}
+
 # Lizenzhinweise aus den Paketen, die wirklich im Setup stecken.
 $pakete = "$env:USERPROFILE\.nuget\packages"
 $deps = Get-Content "$programm\HwBridge.deps.json" -Raw | ConvertFrom-Json

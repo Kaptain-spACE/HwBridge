@@ -1,26 +1,18 @@
+using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 using LibreHardwareMonitor.PawnIo;
 
 namespace HwBridge;
 
 /// <summary>Liest die Hardware aus. Nur der Hintergrundteil benutzt diese Klasse.</summary>
-internal sealed class SensorLeser : IDisposable
+internal sealed partial class SensorLeser : IDisposable
 {
-    /// <summary>Laufwerke und RAM-Riegel ändern sich langsam und werden seltener gefragt.</summary>
-    private static readonly TimeSpan LangsamerTakt = TimeSpan.FromSeconds(10);
+    /// <summary>RAM-Riegel und Laufwerke ändern sich langsam und werden seltener gefragt.</summary>
+    private static readonly TimeSpan RamTakt = TimeSpan.FromSeconds(10), LaufwerkTakt = TimeSpan.FromMinutes(1);
 
-    private readonly Computer _computer = new()
-    {
-        IsCpuEnabled = true,
-        IsGpuEnabled = true,
-        IsMemoryEnabled = true,
-        IsMotherboardEnabled = true,
-        IsStorageEnabled = true,
-        // Aus, damit der Teil mit Systemrechten keine Daten angesteckter USB-Geräte verarbeitet.
-        // Für Lüftersteuerungen oder Netzteile mit USB-Anschluss wieder einschalten.
-        IsControllerEnabled = false,
-        IsPsuEnabled = false,
-    };
+    public const string GrafikRuht = "not read on battery power, so the graphics card can sleep";
+
+    private readonly Computer _computer = new();
 
     private readonly DateTimeOffset _gestartet = DateTimeOffset.Now;
     private readonly double _taktSekunden;
@@ -33,19 +25,61 @@ internal sealed class SensorLeser : IDisposable
     {
         _taktSekunden = takt.TotalSeconds;
         _computer.Open();
+        // Lüftersteuerungen und Netzteile mit USB-Anschluss (IsControllerEnabled, IsPsuEnabled) bleiben aus,
+        // damit der Teil mit Systemrechten keine Daten angesteckter Geräte verarbeitet.
+        // Die CPU vor der Grafik: Intel-Grafik findet die Bibliothek nur über die CPU.
+        GruppenOeffnen(
+        [
+            ("Mainboard", () => _computer.IsMotherboardEnabled = true),
+            ("CPU", () => _computer.IsCpuEnabled = true),
+            ("Memory", () => _computer.IsMemoryEnabled = true),
+            ("Graphics", () => _computer.IsGpuEnabled = true),
+            ("Drives", () => _computer.IsStorageEnabled = true),
+        ], _fehler);
         _board = _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard) is { } board
             ? Fremdtext.Saeubern(board.Name) : "";
     }
 
+    /// <summary>Jede Gruppe für sich: Scheitert eine an unbekannter Hardware, liefern die übrigen trotzdem.</summary>
+    internal static void GruppenOeffnen(IEnumerable<(string Name, Action Oeffnen)> gruppen, Dictionary<string, string> fehler)
+    {
+        foreach (var (name, oeffnen) in gruppen)
+        {
+            try { oeffnen(); }
+            catch (Exception e) { fehler["gruppe/" + name] = Fehlertext(name, e); }
+        }
+    }
+
+    private static string Fehlertext(string geraet, Exception e) =>
+        $"{geraet}: {e.GetType().Name}: {Fremdtext.Saeubern(e.Message, Fremdtext.Meldung)}";
+
+    /// <summary>
+    /// USB-Laufwerke auslassen: Die Bibliothek weckt sie bei jeder Abfrage auf und stellt manche Gehäuse um.
+    /// </summary>
+    private static bool IstUsbLaufwerk(IHardware h) =>
+        h is LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage.BusType: DiskInfoToolkit.Enums.Interop.StorageBusType.BusTypeUsb };
+
+    /// <summary>Im Akkubetrieb hielte die Abfrage eine zusätzliche Grafikkarte wach.</summary>
+    internal static bool Ruht(HardwareType typ, bool akkubetrieb) =>
+        akkubetrieb && (typ is HardwareType.GpuNvidia or HardwareType.GpuAmd);
+
+    private static bool ImAkkubetrieb() => GetSystemPowerStatus(out var strom) != 0 && strom.Netz == 0;
+
     public Schnappschuss Lesen()
     {
+        var akkubetrieb = ImAkkubetrieb();
         var jetzt = DateTimeOffset.Now;
         var punkte = new List<Messpunkt>(300);
 
         foreach (var h in _computer.Hardware)
         {
+            if (IstUsbLaufwerk(h)) continue;
             var id = h.Identifier.ToString();
-            if (IstFaellig(h, id, jetzt))
+            if (Ruht(h.HardwareType, akkubetrieb))
+            {
+                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: false, ruht: true);
+            }
+            else if (IstFaellig(h, id, jetzt))
             {
                 try
                 {
@@ -55,7 +89,7 @@ internal sealed class SensorLeser : IDisposable
                 catch (Exception e)
                 {
                     // Ein störrisches Gerät darf die übrigen nicht mitreißen.
-                    _fehler[id] = $"{Fremdtext.Saeubern(h.Name)}: {e.GetType().Name}: {Fremdtext.Saeubern(e.Message, Fremdtext.Meldung)}";
+                    _fehler[id] = Fehlertext(Fremdtext.Saeubern(h.Name), e);
                 }
                 _zuletzt[id] = jetzt;
                 Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: true);
@@ -96,12 +130,12 @@ internal sealed class SensorLeser : IDisposable
 
     private bool IstFaellig(IHardware h, string id, DateTimeOffset jetzt)
     {
-        var langsam = h.HardwareType == HardwareType.Storage ||
-                      id.StartsWith("/memory/dimm", StringComparison.Ordinal);
-        if (!langsam || !_zuletzt.TryGetValue(id, out var zuletzt)) return true;
+        var takt = h.HardwareType == HardwareType.Storage ? LaufwerkTakt
+            : id.StartsWith("/memory/dimm", StringComparison.Ordinal) ? RamTakt : TimeSpan.Zero;
+        if (takt == TimeSpan.Zero || !_zuletzt.TryGetValue(id, out var zuletzt)) return true;
         var vergangen = jetzt - zuletzt;
         // Eine zurückgestellte Uhr darf die Abfrage nicht anhalten.
-        return vergangen >= LangsamerTakt || vergangen < TimeSpan.Zero;
+        return vergangen >= takt || vergangen < TimeSpan.Zero;
     }
 
     private static void Aktualisieren(IHardware h)
@@ -110,7 +144,7 @@ internal sealed class SensorLeser : IDisposable
         foreach (var u in h.SubHardware) Aktualisieren(u);
     }
 
-    private void Sammeln(IHardware h, string hardware, List<Messpunkt> punkte, bool neu)
+    private void Sammeln(IHardware h, string hardware, List<Messpunkt> punkte, bool neu, bool ruht = false)
     {
         foreach (var s in h.Sensors)
         {
@@ -118,6 +152,7 @@ internal sealed class SensorLeser : IDisposable
             var (typ, einheit) = Einordnung.TypUndEinheit(s.SensorType, name);
             var (wert, hinweis, weglassen) = Einordnung.Bereinigen(hardware, _board, name, typ, s.Value);
             if (weglassen) continue;
+            if (ruht) (wert, hinweis) = (null, GrafikRuht);
 
             var id = s.Identifier.ToString();
             if (Einordnung.IstFest(typ))
@@ -132,8 +167,18 @@ internal sealed class SensorLeser : IDisposable
                 statistik.Min, statistik.Max, statistik.Mittel, hinweis));
         }
 
-        foreach (var u in h.SubHardware) Sammeln(u, $"{hardware} / {Fremdtext.Saeubern(u.Name)}", punkte, neu);
+        foreach (var u in h.SubHardware) Sammeln(u, $"{hardware} / {Fremdtext.Saeubern(u.Name)}", punkte, neu, ruht);
     }
 
     public void Dispose() => _computer.Close();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Stromversorgung
+    {
+        public byte Netz, Akku, Ladung, Sparmodus;
+        public uint Restzeit, Vollzeit;
+    }
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int GetSystemPowerStatus(out Stromversorgung strom);
 }

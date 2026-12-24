@@ -20,6 +20,8 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.17763
 ; Gesperrte Dateien benennt AltesWegraeumen um. Windows soll dafür keine KI-Programme schließen.
 CloseApplications=no
+; Mittendrin wären die alten Dateien schon weg und die neuen noch nicht vollständig.
+AllowCancelDuringInstall=no
 SetupLogging=yes
 SetupMutex=HwBridge-Setup
 WizardStyle=modern
@@ -52,6 +54,7 @@ const
   TreiberAdresse = 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe';
   TreiberSumme = '1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032';
   NeustartNoetig = 3010;
+  AndererBenutzer = 3;
 
 var
   Laden: TDownloadWizardPage;
@@ -92,12 +95,6 @@ function Ausfuehren(Datei, Angaben: String): Integer;
 begin
   if not Exec(Datei, Angaben, ExtractFileDir(Datei), SW_HIDE, ewWaitUntilTerminated, Result) then Result := -1;
   Log(ExtractFileName(Datei) + ' ' + Angaben + ': ' + IntToStr(Result));
-end;
-
-function AlsBenutzer(Angaben: String): Integer;
-begin
-  if not ExecAsOriginalUser(ExpandConstant('{app}\HwBridge.exe'), Angaben, '', SW_HIDE, ewWaitUntilTerminated, Result) then Result := -1;
-  Log('Als Benutzer ' + Angaben + ': ' + IntToStr(Result));
 end;
 
 function TreiberFehlt: Boolean;
@@ -196,7 +193,7 @@ end;
 procedure Einrichten;
 var
   Aufgaben, Treiber, Verbunden, Lage: Integer;
-  Pfad: String;
+  Programm, Pfad: String;
 begin
   if TreiberGeladen then begin
     WizardForm.StatusLabel.Caption := 'Der Treiber PawnIO wird installiert ...';
@@ -204,11 +201,22 @@ begin
     WindowsNeustart := Treiber = NeustartNoetig;
   end;
   WizardForm.StatusLabel.Caption := 'HwBridge wird gestartet ...';
-  Aufgaben := Ausfuehren(ExpandConstant('{app}\HwBridge.exe'), 'einrichten');
+  Programm := ExpandConstant('{app}\HwBridge.exe');
+  Aufgaben := Ausfuehren(Programm, 'einrichten');
+  if Aufgaben = AndererBenutzer then begin
+    if SuppressibleMsgBox('HwBridge ist auf diesem PC schon für einen anderen Benutzer eingerichtet und arbeitet immer nur für einen.' + #13#10#13#10 +
+      'Soll es ab jetzt für dich arbeiten? Beim anderen Benutzer liefert es dann keine Werte mehr.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      Aufgaben := Ausfuehren(Programm, 'einrichten uebernehmen')
+    else begin
+      Endcode := 1;
+      Zeile('HwBridge ist aktualisiert und arbeitet weiter für den anderen Benutzer. Für dich ist nichts eingerichtet.');
+      Exit;
+    end;
+  end;
   WizardForm.StatusLabel.Caption := 'KI-Programme werden verbunden ...';
-  Verbunden := AlsBenutzer('verbinden');
+  Verbunden := Ausfuehren(Programm, 'als-benutzer verbinden');
   WizardForm.StatusLabel.Caption := 'Warten auf die ersten Messwerte ...';
-  Lage := AlsBenutzer('pruefen');
+  Lage := Ausfuehren(Programm, 'als-benutzer pruefen');
 
   if Aufgaben <> 0 then begin
     Endcode := 1;
@@ -232,10 +240,10 @@ begin
   if Hat(Verbunden, 1) then Zeile('Mit Claude Code verbunden. Offene Sitzungen bitte neu starten.');
   if Hat(Verbunden, 2) then Zeile('Mit der Claude-App verbunden. Beende sie einmal ganz und öffne sie neu.');
   if Hat(Verbunden, 4) or (Verbunden < 0) then Zeile('Claude Code ließ sich nicht verbinden. Nimm dafür den Eintrag unten.');
-  if Hat(Verbunden, 8) then Zeile('Die Einstellungen der Claude-App ließen sich nicht ändern. Nimm dafür den Eintrag unten.');
+  if Hat(Verbunden, 8) then Zeile('Die Einstellungen der Claude-App ließen sich nicht ändern. Öffne sie einmal und starte dieses Setup erneut, oder nimm den Eintrag unten.');
   if Verbunden = 0 then Zeile('Claude Code und die Claude-App sind auf diesem PC nicht installiert.');
 
-  Pfad := ExpandConstant('{app}\HwBridge.exe');
+  Pfad := Programm;
   StringChangeEx(Pfad, '\', '\\', True);
   Zeile('');
   Zeile('Eintrag für andere KI-Programme, zum Kopieren:');
@@ -269,5 +277,9 @@ procedure CurUninstallStepChanged(Schritt: TUninstallStep);
 begin
   if Schritt <> usUninstall then Exit;
   UmgebungSaeubern;
-  Ausfuehren(ExpandConstant('{app}\HwBridge.exe'), 'abbauen');
+  if Ausfuehren(ExpandConstant('{app}\HwBridge.exe'), 'abbauen') = 0 then Exit;
+  { Das Programm fehlt oder startet nicht: wenigstens den Autostart entfernen. }
+  Ausfuehren(ExpandConstant('{sys}\schtasks.exe'), '/end /tn HwBridge');
+  Ausfuehren(ExpandConstant('{sys}\schtasks.exe'), '/delete /f /tn HwBridge');
+  Ausfuehren(ExpandConstant('{sys}\schtasks.exe'), '/delete /f /tn "HwBridge Symbol"');
 end;
