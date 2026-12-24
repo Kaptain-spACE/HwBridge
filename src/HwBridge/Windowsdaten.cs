@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Management;
+using Microsoft.Win32;
 
 namespace HwBridge;
 
@@ -70,16 +71,19 @@ internal static class Windowsdaten
 
         // Die Speichergröße aus dieser Quelle ist bei mehr als 4 GB falsch und fehlt deshalb;
         // der richtige Wert steht bei den Sensoren ("GPU Memory Total").
-        Teil("graphics", () => Abfragen("Win32_VideoController", ["Name", "DriverVersion", "DriverDate", "CurrentHorizontalResolution", "CurrentVerticalResolution", "CurrentRefreshRate"])
-            .Select(o => new
+        Teil("graphics", () =>
+        {
+            var monitore = Monitore.Lesen();
+            return Abfragen("Win32_VideoController", ["Name", "DriverVersion", "DriverDate", "PNPDeviceID"]).Select(o => new
             {
                 name = Text(o, "Name"),
                 driver_version = Text(o, "DriverVersion"),
                 nvidia_version = NvidiaVersion(Text(o, "Name"), Text(o, "DriverVersion")),
-                driver_date = Datum(Text(o, "DriverDate")),
-                resolution = Zahl(o, "CurrentHorizontalResolution") is { } b ? $"{b}x{Zahl(o, "CurrentVerticalResolution")}" : null,
-                refresh_hz = Zahl(o, "CurrentRefreshRate"),
-            }).ToList());
+                driver_date = Treiberdatum(o["PNPDeviceID"] as string, Text(o, "DriverDate")),
+                // Leer heißt: An dieser Karte hängt kein eingeschalteter Monitor. Fehlt die Angabe, ist es unbekannt.
+                displays = Registrywert($@"{Geraete}\{o["PNPDeviceID"]}\Device Parameters", "VideoID") is string karte ? monitore[karte].ToList() : null,
+            }).ToList();
+        });
 
         Teil("drives", () => Abfragen("MSFT_PhysicalDisk", ["FriendlyName", "MediaType", "BusType", "Size", "FirmwareVersion"], @"root\Microsoft\Windows\Storage")
             .Select(o => new
@@ -96,11 +100,11 @@ internal static class Windowsdaten
     }
 
     public static List<Treiber> TreiberListe() =>
-        Zusammenfassen(Abfragen("Win32_PnPSignedDriver", ["DeviceName", "DeviceClass", "DriverProviderName", "DriverVersion", "DriverDate"])
+        Zusammenfassen(Abfragen("Win32_PnPSignedDriver", ["DeviceName", "DeviceClass", "DriverProviderName", "DriverVersion", "DriverDate", "DeviceID"])
             // Ohne Version hat das Gerät keinen eigenen Treiber.
             .Where(o => Text(o, "DeviceName") is not null && Text(o, "DriverVersion") is not null)
             .Select(o => new Treiber(Text(o, "DeviceName")!, Text(o, "DeviceClass"), Text(o, "DriverProviderName"),
-                Text(o, "DriverVersion"), Datum(Text(o, "DriverDate")))));
+                Text(o, "DriverVersion"), Treiberdatum(o["DeviceID"] as string, Text(o, "DriverDate")))));
 
     /// <summary>Gleiche Geräte mit gleichem Treiber (etwa 16 CPU-Kerne) werden zu einer Zeile.</summary>
     internal static List<Treiber> Zusammenfassen(IEnumerable<Treiber> alle) =>
@@ -117,6 +121,40 @@ internal static class Windowsdaten
     internal static string? Datum(string? wmi) =>
         wmi is { Length: >= 8 } && DateOnly.TryParseExact(wmi[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+
+    private const string Steuerung = @"SYSTEM\CurrentControlSet", Geraete = Steuerung + @"\Enum";
+
+    /// <summary>
+    /// WMI vertauscht auf einem deutschen Windows Tag und Monat, wenn der Tag höchstens 12 ist.
+    /// Richtig steht das Datum in der Registry beim Treiber.
+    /// </summary>
+    private static string? Treiberdatum(string? geraet, string? wmi) =>
+        AusRegistry(Registrywert($@"{Geraete}\{geraet}", "Driver") is string treiber
+            ? Registrywert($@"{Steuerung}\Control\Class\{treiber}", "DriverDateData") : null)
+        ?? OhneVerwechslung(Datum(wmi));
+
+    /// <summary>Mitternacht UTC als FILETIME.</summary>
+    internal static string? AusRegistry(object? wert) =>
+        wert is byte[] { Length: 8 } b && BitConverter.ToInt64(b) is > 0 and < 2650467743990000000 and var zeit
+            ? DateTime.FromFileTimeUtc(zeit).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+
+    /// <summary>Lieber kein Datum als eines, bei dem Tag und Monat vertauscht sein können.</summary>
+    internal static string? OhneVerwechslung(string? datum) =>
+        datum is not null && DateOnly.ParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture) is var d && (d.Day > 12 || d.Day == d.Month)
+            ? datum : null;
+
+    private static object? Registrywert(string schluessel, string name)
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(schluessel);
+            return k?.GetValue(name);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
+    }
 
     private static DateTimeOffset? Zeitpunkt(string? wmi) =>
         wmi is null ? null : new DateTimeOffset(ManagementDateTimeConverter.ToDateTime(wmi));

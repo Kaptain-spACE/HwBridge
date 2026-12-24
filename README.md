@@ -15,9 +15,9 @@ Symbol neben der Uhr, das nur sagt, ob HwBridge läuft.
 |---|---|
 | `status` | Läuft der Hintergrundteil, wie frisch sind die Werte, was ist nicht lesbar |
 | `list_sensors` | Alle Geräte und Sensornamen |
-| `read_sensors` | Aktuelle Werte, auf Wunsch mit Minimum, Maximum und Mittel seit Start |
+| `read_sensors` | Aktuelle Werte nach Typ und Einheit gruppiert, auf Wunsch mit Minimum, Maximum und Mittel seit Start |
 | `sample_sensors` | Beobachtet ausgewählte Sensoren 2 bis 30 Sekunden |
-| `components` | CPU, Mainboard, BIOS, RAM, Grafikkarte, Laufwerke, Windows |
+| `components` | CPU, Mainboard, BIOS, RAM, Grafikkarten mit ihren Monitoren, Laufwerke, Windows |
 | `drivers` | Treiber mit Hersteller, Version und Datum |
 | `processes` | Laufende Programme mit CPU-Anteil, Arbeitsspeicher und Pfad |
 
@@ -102,8 +102,19 @@ Die Versionsnummer steht nur in `src/HwBridge/HwBridge.csproj`, Adresse und Prü
 - **NVIDIA- und AMD-Grafik im Akkubetrieb** wird nicht gelesen, damit die Karte schlafen kann. Die Werte sind dann
   „unavailable“ mit Hinweis.
 - **Board-Kanäle ohne Namen** („Voltage #2“, „Fan #1“) werden unverändert durchgereicht.
+- **CPU-Temperatur 0 °C** ist ein gescheiterter Leseversuch und gilt als fehlend.
+- **„GPU Core“ in Watt bei der Grafik im Ryzen** („AMD Radeon(TM) Graphics“) ist die Leistung der CPU-Kerne und wird
+  weggelassen.
+- **Doppelte Kennungen:** Die Bibliothek gibt „GPU Bus“ und „GPU Memory“ dieselbe. HwBridge nimmt den Namen dazu.
+- **Mehrfache Namen** („D3D Copy“, zwei gleiche Laufwerke) werden durchnummeriert.
+- **Laufwerksaktivität** ist nach dem Start und nach Standby eine Abfrage lang „unavailable“, weil die Bibliothek dann bis zu
+  100 % meldet.
+- **RAM-Timings** kommen nur auf Nachfrage; `read_sensors` nennt, dass sie fehlen.
+- **Treiberdatum:** Windows (WMI) vertauscht Tag und Monat, wenn der Tag höchstens 12 ist (gesehen auf deutschem Windows).
+  HwBridge liest es aus der Registry.
+- **Auflösung:** Windows (WMI) nennt sie auch für Grafikkarten ohne Monitor. HwBridge fragt die Anzeigeverwaltung.
 
-Alle Sonderfälle stehen in `src/HwBridge/Einordnung.cs`.
+Die Sonderfälle der Sensoren stehen in `Einordnung.cs` und `SensorLeser.cs`, die von Windows in `Windowsdaten.cs`.
 
 ## Lizenz
 

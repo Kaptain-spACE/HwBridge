@@ -45,9 +45,10 @@ internal static class Auswahl
             var tief = werte.MinBy(w => w.Wert);
             var hoch = werte.MaxBy(w => w.Wert);
             ergebnis.Add(new Beobachtung(p.Hardware, p.Name, p.Type, p.Unit,
-                werte[0].Wert, werte[^1].Wert, tief.Wert, tief.Time, hoch.Wert, hoch.Time,
-                Math.Round(werte.Average(w => w.Wert), 3),
-                mitWerten ? werte.Select(w => w.Wert).ToList() : null));
+                Ausgabe.Runden(werte[0].Wert), Ausgabe.Runden(werte[^1].Wert),
+                Ausgabe.Runden(tief.Wert), tief.Time, Ausgabe.Runden(hoch.Wert), hoch.Time,
+                Ausgabe.Runden(werte.Average(w => w.Wert)),
+                mitWerten ? werte.Select(w => Ausgabe.Runden(w.Wert)!.Value).ToList() : null));
         }
         return ergebnis;
     }

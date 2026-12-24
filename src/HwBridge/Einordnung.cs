@@ -36,12 +36,22 @@ internal static partial class Einordnung
             SensorType.SmallData => ("data", "MB"),
             SensorType.Throughput => ("throughput", "B/s"),
             SensorType.Level => ("level", "%"),
-            SensorType.Factor => ("factor", ""),
+            SensorType.Factor => ("factor", Faktoreinheit(name)),
             SensorType.Timing => ("timing", "ns"),
             SensorType.Energy => ("energy", "mWh"),
             _ => ("other", ""),
         };
     }
+
+    /// <summary>Unter "Factor" führt die Bibliothek auch Zählerstände.</summary>
+    private static string Faktoreinheit(string name) => name switch
+    {
+        "Power On Hours" => "h",
+        "Power On Count" => "starts",
+        "Fullscreen FPS" => "FPS",
+        _ when Kern().IsMatch(name) => "x bus clock",
+        _ => "",
+    };
 
     /// <summary>Feste Angaben, bei denen Minimum, Maximum und Mittel nichts aussagen.</summary>
     public static bool IstFest(string typ) => typ is "limit" or "timing";
@@ -51,8 +61,13 @@ internal static partial class Einordnung
     /// und <c>Weglassen</c>, wenn der Sensor gar nicht erscheinen soll.
     /// </summary>
     public static (double? Wert, string? Hinweis, bool Weglassen) Bereinigen(
-        string hardware, string board, string name, string typ, float? roh)
+        HardwareType art, string hardware, string board, string name, string typ, float? roh)
     {
+        // Ohne eigenen Messwert meldet die Grafik im Ryzen die Leistung der CPU-Kerne: 60 W bei 0 % Grafiklast,
+        // sobald die CPU rechnet (gemessen am 24.12.2026, 9800X3D).
+        if (art == HardwareType.GpuAmd && typ == "power" && name == "GPU Core" && hardware.StartsWith("AMD Radeon(TM) Graphics", StringComparison.Ordinal))
+            return (null, null, true);
+
         // AM5-Prozessoren melden die Kernspannung in einem neuen Format; die Bibliothek (0.9.6)
         // rechnet noch mit der alten Formel und zeigt z. B. 0,39 V statt gut 1 V.
         if (typ == "voltage" && KernVid().IsMatch(name) && Am5Prozessor().IsMatch(hardware))
@@ -60,6 +75,10 @@ internal static partial class Einordnung
 
         if (roh is not { } r || !float.IsFinite(r)) return (null, null, false);
         var wert = (double)r;
+
+        // Scheitert das Auslesen, kommt 0 °C heraus. Beim Abstand zur Höchsttemperatur (Intel) ist 0 dagegen echt.
+        if (art == HardwareType.Cpu && typ == "temperature" && wert == 0 && !name.Contains("Distance", StringComparison.Ordinal))
+            return (null, null, false);
 
         // Die Bibliothek meldet "kein Bild" als -1.
         if (typ == "factor" && wert < 0) return (null, null, false);
@@ -74,6 +93,9 @@ internal static partial class Einordnung
 
     [GeneratedRegex(@"\b(Limit|Resolution)\b|^(Warning|Critical) Temperature$")]
     private static partial Regex Grenzwert();
+
+    [GeneratedRegex(@"^Core #\d+$")]
+    private static partial Regex Kern();
 
     [GeneratedRegex(@"^Core #\d+ VID$")]
     private static partial Regex KernVid();

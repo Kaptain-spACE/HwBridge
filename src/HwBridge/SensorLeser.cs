@@ -21,9 +21,18 @@ internal sealed partial class SensorLeser : IDisposable
     private readonly Dictionary<string, string> _fehler = [];
     private readonly string _board;
 
-    public SensorLeser(TimeSpan takt)
+    /// <summary>Wie lange der PC bis zur letzten Abfrage des Laufwerks insgesamt geschlafen hatte.</summary>
+    private readonly Dictionary<string, long> _schlafBeimLesen = [];
+    private readonly HashSet<string> _aktivitaetFalsch = [];
+
+    public SensorLeser(TimeSpan takt) : this(takt, oeffnen: true) { }
+
+    /// <summary>Ohne Öffnen nur für Tests mit nachgestellten Geräten.</summary>
+    internal SensorLeser(TimeSpan takt, bool oeffnen)
     {
         _taktSekunden = takt.TotalSeconds;
+        _board = "";
+        if (!oeffnen) return;
         _computer.Open();
         // Lüftersteuerungen und Netzteile mit USB-Anschluss (IsControllerEnabled, IsPsuEnabled) bleiben aus,
         // damit der Teil mit Systemrechten keine Daten angesteckter Geräte verarbeitet.
@@ -71,13 +80,14 @@ internal sealed partial class SensorLeser : IDisposable
         var jetzt = DateTimeOffset.Now;
         var punkte = new List<Messpunkt>(300);
 
-        foreach (var h in _computer.Hardware)
+        var geraete = _computer.Hardware.Where(h => !IstUsbLaufwerk(h)).ToList();
+        var namen = Ausgabe.Eindeutig(geraete.Select(h => Fremdtext.Saeubern(h.Name)).ToList());
+        foreach (var (h, name) in geraete.Zip(namen))
         {
-            if (IstUsbLaufwerk(h)) continue;
             var id = h.Identifier.ToString();
             if (Ruht(h.HardwareType, akkubetrieb))
             {
-                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: false, ruht: true);
+                Sammeln(h, name, punkte, neu: false, ruht: true);
             }
             else if (IstFaellig(h, id, jetzt))
             {
@@ -89,14 +99,15 @@ internal sealed partial class SensorLeser : IDisposable
                 catch (Exception e)
                 {
                     // Ein störrisches Gerät darf die übrigen nicht mitreißen.
-                    _fehler[id] = Fehlertext(Fremdtext.Saeubern(h.Name), e);
+                    _fehler[id] = Fehlertext(name, e);
                 }
                 _zuletzt[id] = jetzt;
-                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: true);
+                if (h.HardwareType == HardwareType.Storage) AktivitaetPruefen(id);
+                Sammeln(h, name, punkte, neu: true);
             }
             else
             {
-                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: false);
+                Sammeln(h, name, punkte, neu: false);
             }
         }
 
@@ -138,23 +149,61 @@ internal sealed partial class SensorLeser : IDisposable
         return vergangen >= takt || vergangen < TimeSpan.Zero;
     }
 
+    /// <summary>
+    /// Die Bibliothek rechnet die Aktivität aus dem Abstand zur vorigen Abfrage. Bei der ersten fehlt die vorige,
+    /// und Standby zählt sie als Arbeitszeit: Beides ergibt fälschlich bis zu 100 %.
+    /// </summary>
+    internal void AktivitaetPruefen(string id)
+    {
+        var schlaf = Schlafzeit();
+        long? vorher = _schlafBeimLesen.TryGetValue(id, out var v) ? v : null;
+        if (AktivitaetIstFalsch(vorher, schlaf)) _aktivitaetFalsch.Add(id);
+        else _aktivitaetFalsch.Remove(id);
+        _schlafBeimLesen[id] = schlaf;
+    }
+
+    internal static bool AktivitaetIstFalsch(long? schlafVorher, long schlafJetzt) =>
+        schlafVorher is not { } vorher || schlafJetzt - vorher > 1000;
+
+    /// <summary>Millisekunden im Standby seit dem Start von Windows.</summary>
+    internal static long Schlafzeit()
+    {
+        QueryUnbiasedInterruptTime(out var wach);
+        return (long)GetTickCount64() - (long)(wach / 10_000);
+    }
+
     private static void Aktualisieren(IHardware h)
     {
         h.Update();
         foreach (var u in h.SubHardware) Aktualisieren(u);
     }
 
-    private void Sammeln(IHardware h, string hardware, List<Messpunkt> punkte, bool neu, bool ruht = false)
+    internal void Sammeln(IHardware h, string hardware, List<Messpunkt> punkte, bool neu, bool ruht = false)
     {
-        foreach (var s in h.Sensors)
+        var aktivitaetFalsch = _aktivitaetFalsch.Contains(h.Identifier.ToString());
+        var sensoren = h.Sensors.Select(s =>
         {
             var name = Fremdtext.Saeubern(s.Name);
             var (typ, einheit) = Einordnung.TypUndEinheit(s.SensorType, name);
-            var (wert, hinweis, weglassen) = Einordnung.Bereinigen(hardware, _board, name, typ, s.Value);
-            if (weglassen) continue;
-            if (ruht) (wert, hinweis) = (null, GrafikRuht);
+            return (Sensor: s, Name: name, Typ: typ, Einheit: einheit,
+                Bereinigt: Einordnung.Bereinigen(h.HardwareType, hardware, _board, name, typ, s.Value));
+        }).Where(x => !x.Bereinigt.Weglassen).ToList();
 
-            var id = s.Identifier.ToString();
+        // Die NVIDIA-Karte hat sechs "D3D Copy". Nummeriert wird nach dem festen Platz des Sensors.
+        var namen = sensoren.GroupBy(x => x.Typ).SelectMany(g =>
+        {
+            var reihe = g.OrderBy(x => x.Sensor.Index).ToList();
+            return reihe.Zip(Ausgabe.Eindeutig(reihe.Select(x => x.Name).ToList()), (x, n) => (x.Sensor, Name: n));
+        }).ToDictionary(x => x.Sensor, x => x.Name);
+
+        foreach (var (s, rohname, typ, einheit, (wert0, hinweis0, _)) in sensoren)
+        {
+            var (wert, hinweis) = ruht ? (null, GrafikRuht) : (wert0, hinweis0);
+            if (aktivitaetFalsch && typ == "load" && rohname.EndsWith(" Activity", StringComparison.Ordinal)) wert = null;
+
+            var name = namen[s];
+            // Die Bibliothek vergibt Kennungen doppelt ("GPU Bus" und "GPU Memory"); erst mit dem Namen sind sie eindeutig.
+            var id = $"{s.Identifier} {rohname}";
             if (Einordnung.IstFest(typ))
             {
                 punkte.Add(new Messpunkt(id, hardware, name, typ, einheit, wert, Note: hinweis));
@@ -167,7 +216,8 @@ internal sealed partial class SensorLeser : IDisposable
                 statistik.Min, statistik.Max, statistik.Mittel, hinweis));
         }
 
-        foreach (var u in h.SubHardware) Sammeln(u, $"{hardware} / {Fremdtext.Saeubern(u.Name)}", punkte, neu, ruht);
+        var teile = Ausgabe.Eindeutig(h.SubHardware.Select(u => Fremdtext.Saeubern(u.Name)).ToList());
+        foreach (var (u, teil) in h.SubHardware.Zip(teile)) Sammeln(u, $"{hardware} / {teil}", punkte, neu, ruht);
     }
 
     public void Dispose() => _computer.Close();
@@ -181,4 +231,10 @@ internal sealed partial class SensorLeser : IDisposable
 
     [LibraryImport("kernel32.dll")]
     private static partial int GetSystemPowerStatus(out Stromversorgung strom);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial ulong GetTickCount64();
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int QueryUnbiasedInterruptTime(out ulong hundertNanosekunden);
 }

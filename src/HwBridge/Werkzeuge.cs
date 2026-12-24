@@ -57,7 +57,7 @@ internal sealed class Werkzeuge
     });
 
     [McpServerTool(Name = "read_sensors", Title = "Read sensors", ReadOnly = true, OpenWorld = false)]
-    [Description("Current sensor values with units: temperatures, power, clocks, fans, voltages, load, drive health and more. USB drives are not read. Without filters it returns everything, which is long; narrow it with the filters.")]
+    [Description("Current sensor values with units: temperatures, power, clocks, fans, voltages, load, drive health and more. USB drives are not read. Values are grouped by type and unit as name: value; with stats each is [value, min, max, avg]. Without filters it returns everything, which is long; narrow it with the filters.")]
     public static Task<string> ReadSensors(
         [Description("Part of the device name, any letter case, e.g. 'Ryzen', 'RTX', 'SSD'")] string? hardware = null,
         [Description("Part of the sensor name, any letter case, e.g. 'Package', 'Tctl'")] string? name = null,
@@ -67,34 +67,7 @@ internal sealed class Werkzeuge
         CancellationToken ende = default) => Ausfuehren(async () =>
     {
         var s = await Rohr.HolenAsync(Rohr.Name, ende);
-        var treffer = Auswahl.Filtern(s.Sensors, hardware, name, types);
-        offset = Math.Max(0, offset);
-        var seite = treffer.Skip(offset).Take(Hoechstzahl).ToList();
-        var naechste = offset + seite.Count;
-        return new
-        {
-            time = s.Time,
-            stale = IstVeraltet(s, DateTimeOffset.Now) ? true : (bool?)null,
-            problems = s.Problems.Count > 0 ? s.Problems : null,
-            matched = treffer.Count,
-            next_offset = naechste < treffer.Count ? naechste : (int?)null,
-            hardware = seite.GroupBy(p => p.Hardware).Select(g => new
-            {
-                name = g.Key,
-                sensors = g.Select(p => new
-                {
-                    name = p.Name,
-                    type = p.Type,
-                    // Ausdrücklich "unavailable" statt weglassen: Sonst sähe es aus wie vergessen.
-                    value = (object?)p.Value ?? "unavailable",
-                    unit = p.Unit.Length > 0 ? p.Unit : null,
-                    min = stats ? p.Min : null,
-                    max = stats ? p.Max : null,
-                    avg = stats ? p.Avg : null,
-                    note = p.Note,
-                }),
-            }),
-        };
+        return Ausgabe.Sensoren(s, hardware, name, types, stats, offset, Hoechstzahl, DateTimeOffset.Now);
     });
 
     [McpServerTool(Name = "sample_sensors", Title = "Sample sensors", ReadOnly = true, OpenWorld = false)]
@@ -134,7 +107,7 @@ internal sealed class Werkzeuge
     });
 
     [McpServerTool(Name = "components", Title = "Components and BIOS", ReadOnly = true, OpenWorld = false)]
-    [Description("What is built into this PC: CPU, mainboard, BIOS version and date, memory modules, graphics cards with driver version, drives, and the Windows version. No serial numbers.")]
+    [Description("What is built into this PC: CPU, mainboard, BIOS version and date, memory modules, graphics cards with driver version and the displays connected to each, drives, and the Windows version. No serial numbers.")]
     public static Task<string> Components() => Ausfuehren(() => Task.Run<object>(Windowsdaten.Komponenten));
 
     [McpServerTool(Name = "drivers", Title = "Installed drivers", ReadOnly = true, OpenWorld = false)]
