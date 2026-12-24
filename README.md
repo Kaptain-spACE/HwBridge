@@ -41,6 +41,8 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 - Der Hintergrundteil läuft als Systemkonto, damit Programme des Benutzers ihm nicht über Umgebungsvariablen
   (`DOTNET_STARTUP_HOOKS`, `CORECLR_PROFILER`, `DOTNET_ROOT`) Code unterschieben können. Der Programmordner ist nur für
   Admins beschreibbar, und Bibliotheken lädt der Hintergrundteil nur von dort und aus Windows, nie über den Suchpfad.
+- Lüftersteuerungen und Netzteile mit USB-Anschluss werden nicht abgefragt, damit der Teil mit Systemrechten keine Daten
+  angesteckter Geräte verarbeitet. Einschalten: `IsControllerEnabled` und `IsPsuEnabled` in `SensorLeser.cs`.
 - Programm-, Geräte- und Treibernamen stammen von Fremden. Unsichtbare Zeichen, Zeilenumbrüche und Überlänge werden
   entfernt, und die Anleitung sagt der KI, dass darin keine Anweisungen stehen. Das erschwert Missbrauch, verhindert ihn
   aber nicht sicher.

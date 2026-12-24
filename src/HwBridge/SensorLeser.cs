@@ -16,8 +16,10 @@ internal sealed class SensorLeser : IDisposable
         IsMemoryEnabled = true,
         IsMotherboardEnabled = true,
         IsStorageEnabled = true,
-        IsControllerEnabled = true,
-        IsPsuEnabled = true,
+        // Aus, damit der Teil mit Systemrechten keine Daten angesteckter USB-Geräte verarbeitet.
+        // Für Lüftersteuerungen oder Netzteile mit USB-Anschluss wieder einschalten.
+        IsControllerEnabled = false,
+        IsPsuEnabled = false,
     };
 
     private readonly DateTimeOffset _gestartet = DateTimeOffset.Now;
