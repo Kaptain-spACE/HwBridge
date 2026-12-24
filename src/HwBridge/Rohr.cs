@@ -97,12 +97,24 @@ internal static partial class Rohr
     /// Ein Programm ohne Adminrechte kann eine Pipe gleichen Namens anlegen, aber sie gehört dann nicht
     /// den Administratoren. So bekommt die KI keine untergeschobenen Werte.
     /// </summary>
-    private static void HerkunftPruefen(NamedPipeClientStream rohr)
+    internal static void HerkunftPruefen(NamedPipeClientStream rohr)
     {
-        var besitzer = rohr.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        SecurityIdentifier? besitzer;
+        try
+        {
+            besitzer = rohr.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        }
+        catch (InvalidOperationException)
+        {
+            // Ohne Werte trennt der Hintergrundteil sofort, manchmal noch vor dieser Prüfung.
+            throw NochKeineWerte();
+        }
         if (besitzer is null || !(besitzer.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || besitzer.IsWellKnown(WellKnownSidType.LocalSystemSid)))
             throw new NichtBereitException("Another program without administrator rights is posing as the background sensor reader. Its data was rejected. Tell the user.", Hindernis.FremdeQuelle);
     }
+
+    private static NichtBereitException NochKeineWerte() =>
+        new("The background reader has just started and has no readings yet. Try again in a few seconds.", Hindernis.NochKeineWerte);
 
     public static async Task<Schnappschuss> HolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true)
     {
@@ -116,10 +128,10 @@ internal static partial class Rohr
             using var puffer = new MemoryStream();
             await rohr.CopyToAsync(puffer, frist.Token);
             if (puffer.Length == 0)
-                throw new NichtBereitException("The background reader has just started and has no readings yet. Try again in a few seconds.", Hindernis.NochKeineWerte);
+                throw NochKeineWerte();
             var stand = JsonSerializer.Deserialize<Schnappschuss>(puffer.ToArray(), Json.Optionen)!;
             if (stand.Schema != Schnappschuss.AktuellesSchema)
-                throw new NichtBereitException("The background reader and the MCP server have different versions. Run the setup script again and restart the client.", Hindernis.AndereFassung);
+                throw new NichtBereitException("The background reader and the MCP server have different versions. Run HwBridge-Setup.exe again and restart the client.", Hindernis.AndereFassung);
             return stand;
         }
         catch (Exception e) when (

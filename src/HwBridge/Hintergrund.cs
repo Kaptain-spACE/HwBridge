@@ -21,14 +21,11 @@ internal static partial class Hintergrund
         }
         catch (ArgumentException)
         {
-            Protokoll.Schreiben("Beendet: Die Aufgabe nennt keine gültige Benutzer-SID. einrichten.ps1 erneut ausführen.");
+            Protokoll.Schreiben("Beendet: Die Aufgabe nennt keine gültige Benutzer-SID. HwBridge-Setup.exe erneut ausführen.");
             return 6;
         }
 
-        // Bibliotheken nur aus dem Programmordner und aus Windows laden, nie über den Suchpfad:
-        // Darin stehen oft Ordner, in die jedes Programm schreiben darf.
-        const uint programmUndWindows = 0x200 | 0x800;
-        if (!SetDefaultDllDirectories(programmUndWindows))
+        if (!NurEigeneBibliotheken())
         {
             Protokoll.Schreiben("Beendet: Suchpfad für Bibliotheken ließ sich nicht einschränken.");
             return 5;
@@ -75,6 +72,16 @@ internal static partial class Hintergrund
             return 1;
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Bibliotheken nur aus dem Programmordner und aus Windows laden, nie über den Suchpfad:
+    /// Darin stehen oft Ordner, in die jedes Programm schreiben darf.
+    /// </summary>
+    public static bool NurEigeneBibliotheken()
+    {
+        const uint programmUndWindows = 0x200 | 0x800;
+        return SetDefaultDllDirectories(programmUndWindows);
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]

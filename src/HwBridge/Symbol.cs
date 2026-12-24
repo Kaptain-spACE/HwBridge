@@ -195,7 +195,7 @@ internal static unsafe partial class Symbol
             {
                 using var p = Process.Start(NeustartBefehl());
                 p?.WaitForExit();
-                if (p is { ExitCode: not 0 }) Meldung("HwBridge ließ sich nicht neu starten. Bitte einrichten.ps1 erneut ausführen.", 0x30);
+                if (p is { ExitCode: not 0 }) Meldung("HwBridge ließ sich nicht neu starten. Bitte HwBridge-Setup.exe erneut ausführen.", 0x30);
                 Abfragen();
             }
             catch (Win32Exception e) when (e.NativeErrorCode == 1223)

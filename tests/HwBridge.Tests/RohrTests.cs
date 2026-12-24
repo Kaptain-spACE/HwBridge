@@ -16,6 +16,20 @@ public abstract class RohrTestBasis
 public class RohrTests : RohrTestBasis
 {
     [Fact]
+    public async Task Ohne_Werte_getrennt_heisst_startet_gerade_und_ist_kein_Absturz()
+    {
+        using var ende = new CancellationTokenSource();
+        var server = Rohr.BedienenAsync(_name, Ich, () => null, ende.Token);
+        await using var rohr = new NamedPipeClientStream(".", _name, PipeDirection.In, PipeOptions.Asynchronous);
+        await rohr.ConnectAsync(3000);
+        await Task.Delay(300);
+        Assert.Throws<InvalidOperationException>(() => rohr.GetAccessControl()); // Das ist der Fall, um den es geht.
+        Assert.Equal(Hindernis.NochKeineWerte, Assert.Throws<NichtBereitException>(() => Rohr.HerkunftPruefen(rohr)).Grund);
+        ende.Cancel();
+        await server;
+    }
+
+    [Fact]
     public async Task Ein_grosser_Stand_kommt_mehrfach_und_gleichzeitig_vollstaendig_an()
     {
         using var ende = new CancellationTokenSource();

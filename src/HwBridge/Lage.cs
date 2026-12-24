@@ -5,6 +5,8 @@ namespace HwBridge;
 /// <summary>Was das Symbol neben der Uhr anzeigt. Reine Übersetzung in Text, ohne Fenster und ohne Hardware.</summary>
 internal sealed record Lage(bool Frisch, string Kurztext, string Bericht)
 {
+    public bool OhneProbleme { get; private init; }
+
     /// <summary>So viel nimmt Windows als Hinweistext am Symbol an.</summary>
     public const int KurztextGrenze = 127;
 
@@ -45,7 +47,7 @@ internal sealed record Lage(bool Frisch, string Kurztext, string Bericht)
             "",
             probleme.Count == 0 ? "Probleme: keine" : "Probleme:\n" + string.Join("\n", probleme.Select(p => "• " + p)),
         ]);
-        return new Lage(frisch, kurz, bericht);
+        return new Lage(frisch, kurz, bericht) { OhneProbleme = probleme.Count == 0 };
     }
 
     public static Lage Aus(Hindernis grund) => grund switch

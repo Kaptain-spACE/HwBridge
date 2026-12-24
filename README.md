@@ -23,7 +23,7 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 
 ## Aufbau
 
-Eine .exe mit drei Aufgaben:
+Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Program.cs`):
 
 - `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (Laufwerke und RAM-Riegel alle 10) und schreibt den letzten Stand in eine Named Pipe.
@@ -32,17 +32,18 @@ Eine .exe mit drei Aufgaben:
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
 - `HwBridge.exe symbol` zeigt neben der Uhr einen Chip: grün mit frischen Werten, sonst grau. Läuft ohne Adminrechte in der
   geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Symbol
-  ausblenden. Wieder einblenden: `& "C:\Program Files\HwBridge\HwBridge.exe" symbol`. Gezeichnet mit
+  ausblenden. Wieder einblenden: Startmenü, „HwBridge-Symbol einblenden“. Gezeichnet mit
   `werkzeug/symbol-zeichnen.py`. Windows 11 versteckt neue Symbole: einblenden unter Einstellungen → Personalisierung →
   Taskleiste → Weitere Taskleistensymbole.
 
-Voraussetzungen: Windows 10/11 (64 Bit), .NET-10-Laufzeit, Treiber [PawnIO](https://pawnio.eu).
+Voraussetzungen: Windows 10 ab Fassung 1809 oder Windows 11 mit x64-Prozessor. Den Treiber [PawnIO](https://pawnio.eu) holt
+das Setup, wenn er fehlt.
 Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0).
 
 ## Sicherheit
 
 - Kein Netzwerk: keine offenen Ports, keine Verbindungen nach außen. Die Pipe lehnt Fernzugriffe ab.
-- Die Pipe darf nur der bei der Einrichtung angegebene Benutzer lesen, schreiben darf niemand. Der MCP-Teil prüft, dass
+- Die Pipe darf nur der Benutzer lesen, der bei der Einrichtung angemeldet war; schreiben darf niemand. Der MCP-Teil prüft, dass
   die Gegenseite den Administratoren gehört.
 - Der Hintergrundteil läuft als Systemkonto, damit Programme des Benutzers ihm nicht über Umgebungsvariablen
   (`DOTNET_STARTUP_HOOKS`, `CORECLR_PROFILER`, `DOTNET_ROOT`) Code unterschieben können. Der Programmordner ist nur für
@@ -55,20 +56,37 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 - Die Paketstände sind samt Prüfsummen in `packages.lock.json` festgeschrieben; weicht etwas ab, bricht der Bau ab.
   Aktualisieren: Version in der Projektdatei ändern, dann `dotnet restore <Projekt> -p:RestoreLockedMode=false`.
 - Was die KI abfragt, geht an deren Anbieter. Dazu gehören Programmnamen und Pfade.
+- Das Setup ist nicht signiert. Windows zeigt deshalb bei heruntergeladenen Dateien eine SmartScreen-Warnung.
+- Die .NET-Laufzeit steckt im Programm. Ihre Sicherheitsupdates kommen nicht über Windows, sondern nur mit einem neu gebauten
+  Setup.
 
-## Bauen, testen, einrichten
+## Einrichten
+
+`HwBridge-Setup.exe` starten. Es
+
+1. installiert das Programm nach `C:\Program Files\HwBridge`,
+2. lädt nach Rückfrage den Treiber PawnIO vom Hersteller, geprüft gegen eine feste Prüfsumme, falls er fehlt,
+3. richtet Autostart und Symbol ein und startet beides,
+4. trägt HwBridge in Claude Code und die Claude-App ein, wenn sie installiert sind. Andere Einträge bleiben erhalten, von der
+   Datei der Claude-App bleibt eine Sicherung (`claude_desktop_config.json.vor-hwbridge`),
+5. zeigt, was geklappt hat, und den Eintrag für andere KI-Programme.
+
+Aktualisieren: neueres Setup starten, danach offene KI-Programme neu starten. Entfernen: Windows → Installierte Apps. Das
+nimmt auch die Einträge in den KI-Programmen zurück; PawnIO bleibt, weil andere Programme ihn nutzen können.
+Störungen stehen in `C:\Program Files\HwBridge\hintergrund.log`.
+
+Noch nicht ausprobiert: ein PC ohne PawnIO (Laden und Prüfen sind getestet, die Installation nicht), eine echte Claude-App
+und ein frisches Windows.
+
+## Bauen und testen
+
+Braucht das .NET-10-SDK und Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
 
 ```powershell
-dotnet test tests\HwBridge.Tests -c Release
-dotnet publish src\HwBridge -c Release -o dist
-# in einer PowerShell mit Adminrechten:
-powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Benutzer "$env:COMPUTERNAME\$env:USERNAME"
-# einmalig, ohne Adminrechte:
-claude mcp add --scope user hwbridge -- "C:\Program Files\HwBridge\HwBridge.exe" mcp
+powershell -ExecutionPolicy Bypass -File setup\bauen.ps1   # Tests, Programm, Lizenzhinweise, dist\HwBridge-Setup.exe
 ```
 
-Nach einer Aktualisierung offene Claude-Sitzungen neu starten. Entfernen: `entfernen.ps1`.
-Störungen stehen in `C:\Program Files\HwBridge\hintergrund.log`.
+Die Versionsnummer steht nur in `src/HwBridge/HwBridge.csproj`, Adresse und Prüfsumme von PawnIO in `setup/HwBridge.iss`.
 
 ## Bekannte Eigenheiten (Stand Bibliothek 0.9.6)
 
