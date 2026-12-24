@@ -1,4 +1,3 @@
-using System.Security.Principal;
 using HwBridge;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -8,7 +7,7 @@ switch (args)
 {
     // Die SID nennt den einen Benutzer, der die Werte lesen darf.
     case ["hintergrund", var sid]:
-        return await Hintergrund.LaufenAsync(new SecurityIdentifier(sid));
+        return await Hintergrund.LaufenAsync(sid);
 
     case ["mcp"]:
         var bau = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
@@ -19,7 +18,7 @@ switch (args)
         bau.Services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new() { Name = "hwbridge", Title = "HwBridge", Version = "0.1.0" };
+                o.ServerInfo = new() { Name = "hwbridge", Title = "HwBridge", Version = typeof(Werkzeuge).Assembly.GetName().Version!.ToString(3) };
                 o.ServerInstructions = Werkzeuge.Anleitung;
             })
             .WithStdioServerTransport()

@@ -31,7 +31,8 @@ internal sealed class SensorLeser : IDisposable
     {
         _taktSekunden = takt.TotalSeconds;
         _computer.Open();
-        _board = _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard)?.Name.Trim() ?? "";
+        _board = _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard) is { } board
+            ? Fremdtext.Saeubern(board.Name) : "";
     }
 
     public Schnappschuss Lesen()
@@ -52,14 +53,14 @@ internal sealed class SensorLeser : IDisposable
                 catch (Exception e)
                 {
                     // Ein störrisches Gerät darf die übrigen nicht mitreißen.
-                    _fehler[id] = $"{h.Name.Trim()}: {e.GetType().Name}: {e.Message}";
+                    _fehler[id] = $"{Fremdtext.Saeubern(h.Name)}: {e.GetType().Name}: {Fremdtext.Saeubern(e.Message, Fremdtext.Meldung)}";
                 }
                 _zuletzt[id] = jetzt;
-                Sammeln(h, h.Name.Trim(), punkte, neu: true);
+                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: true);
             }
             else
             {
-                Sammeln(h, h.Name.Trim(), punkte, neu: false);
+                Sammeln(h, Fremdtext.Saeubern(h.Name), punkte, neu: false);
             }
         }
 
@@ -106,24 +107,25 @@ internal sealed class SensorLeser : IDisposable
     {
         foreach (var s in h.Sensors)
         {
-            var (typ, einheit) = Einordnung.TypUndEinheit(s.SensorType, s.Name);
-            var (wert, hinweis, weglassen) = Einordnung.Bereinigen(hardware, _board, s.Name, typ, s.Value);
+            var name = Fremdtext.Saeubern(s.Name);
+            var (typ, einheit) = Einordnung.TypUndEinheit(s.SensorType, name);
+            var (wert, hinweis, weglassen) = Einordnung.Bereinigen(hardware, _board, name, typ, s.Value);
             if (weglassen) continue;
 
             var id = s.Identifier.ToString();
             if (Einordnung.IstFest(typ))
             {
-                punkte.Add(new Messpunkt(id, hardware, s.Name, typ, einheit, wert, Note: hinweis));
+                punkte.Add(new Messpunkt(id, hardware, name, typ, einheit, wert, Note: hinweis));
                 continue;
             }
 
             if (!_statistik.TryGetValue(id, out var statistik)) _statistik[id] = statistik = new Statistik();
             if (neu) statistik.Aufnehmen(wert);
-            punkte.Add(new Messpunkt(id, hardware, s.Name, typ, einheit, wert,
+            punkte.Add(new Messpunkt(id, hardware, name, typ, einheit, wert,
                 statistik.Min, statistik.Max, statistik.Mittel, hinweis));
         }
 
-        foreach (var u in h.SubHardware) Sammeln(u, $"{hardware} / {u.Name.Trim()}", punkte, neu);
+        foreach (var u in h.SubHardware) Sammeln(u, $"{hardware} / {Fremdtext.Saeubern(u.Name)}", punkte, neu);
     }
 
     public void Dispose() => _computer.Close();

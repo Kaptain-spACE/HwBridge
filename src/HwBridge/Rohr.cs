@@ -9,7 +9,7 @@ namespace HwBridge;
 
 /// <summary>
 /// Die interne Verbindung zwischen Hintergrundteil und MCP-Teil: eine Named Pipe.
-/// Der Hintergrundteil hat Adminrechte und nimmt deshalb bewusst KEINE Eingaben an. Er schreibt
+/// Der Hintergrundteil läuft als Systemkonto und nimmt deshalb bewusst KEINE Eingaben an. Er schreibt
 /// jedem Verbundenen den letzten Schnappschuss und trennt.
 /// </summary>
 internal static partial class Rohr

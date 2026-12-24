@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
 using System.Security.Principal;
 
 namespace HwBridge.Tests;
@@ -60,12 +61,16 @@ public class RohrTests : RohrTestBasis
     [Fact]
     public async Task Werte_von_einem_Programm_ohne_Adminrechte_werden_verworfen()
     {
-        using var ende = new CancellationTokenSource();
-        var server = Rohr.BedienenAsync(_name, Ich, Gross, ende.Token);
+        // Besitzer ausdrücklich setzen: In einer Admin-Konsole gehörte die Pipe sonst den Administratoren.
+        var rechte = new PipeSecurity();
+        rechte.SetOwner(Ich);
+        rechte.AddAccessRule(new PipeAccessRule(Ich, PipeAccessRights.FullControl, AccessControlType.Allow));
+        await using var falsche = NamedPipeServerStreamAcl.Create(
+            _name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, rechte);
+        var verbunden = falsche.WaitForConnectionAsync();
         var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None));
         Assert.Contains("posing", e.Message);
-        ende.Cancel();
-        await server;
+        await verbunden;
     }
 
     [Fact]

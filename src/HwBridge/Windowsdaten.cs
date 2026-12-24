@@ -21,7 +21,7 @@ internal static class Windowsdaten
         void Teil(string name, Func<object?> lesen)
         {
             try { ergebnis[name] = lesen(); }
-            catch (Exception e) { fehler[name] = $"{e.GetType().Name}: {e.Message}"; }
+            catch (Exception e) { fehler[name] = $"{e.GetType().Name}: {Fremdtext.Saeubern(e.Message, Fremdtext.Meldung)}"; }
         }
 
         Teil("system", () => Abfragen("Win32_OperatingSystem", ["Caption", "Version", "BuildNumber", "OSArchitecture", "LastBootUpTime"])
@@ -139,7 +139,7 @@ internal static class Windowsdaten
     }
 
     private static string? Text(ManagementBaseObject o, string feld) =>
-        o[feld]?.ToString()?.Trim() is { Length: > 0 } t ? t : null;
+        o[feld]?.ToString() is { } roh && Fremdtext.Saeubern(roh) is { Length: > 0 } t ? t : null;
 
     private static long? Zahl(ManagementBaseObject o, string feld) =>
         o[feld] is { } w ? Convert.ToInt64(w, CultureInfo.InvariantCulture) : null;

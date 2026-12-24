@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Feste Paketstände: packages.lock.json nennt jedes Paket mit Version und Prüfsumme, auch die mittelbaren.
+       Weicht etwas ab, bricht der Bau ab. Bewusst aktualisieren: Version ändern, dann
+       dotnet restore <Projekt> -p:RestoreLockedMode=false -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == ''">true</RestoreLockedMode>
+  </PropertyGroup>
+
+</Project>

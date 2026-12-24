@@ -200,7 +200,7 @@ internal sealed class Werkzeuge
     internal static bool IstVeraltet(Schnappschuss s, DateTimeOffset jetzt) =>
         (jetzt - s.Time).TotalSeconds > Math.Max(10, s.IntervalSeconds * 4);
 
-    private static async Task<string> Ausfuehren(Func<Task<object>> arbeit)
+    internal static async Task<string> Ausfuehren(Func<Task<object>> arbeit)
     {
         try
         {
@@ -210,6 +210,12 @@ internal sealed class Werkzeuge
         {
             // Nur bei McpException reicht das Paket den Text an die KI weiter.
             throw new McpException(e.Message);
+        }
+        catch (Exception e) when (e is not (OperationCanceledException or McpException))
+        {
+            throw new McpException(
+                "HwBridge could not read this from Windows, so the answer is unknown. " +
+                $"{e.GetType().Name}: {Fremdtext.Saeubern(e.Message, Fremdtext.Meldung)}");
         }
     }
 }

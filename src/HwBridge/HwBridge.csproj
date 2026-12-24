@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
     <InternalsVisibleTo Include="HwBridge.Tests" />
   </ItemGroup>

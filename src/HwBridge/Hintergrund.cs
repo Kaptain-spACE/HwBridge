@@ -12,8 +12,19 @@ internal static partial class Hintergrund
 {
     private static readonly TimeSpan Takt = TimeSpan.FromSeconds(2);
 
-    public static async Task<int> LaufenAsync(SecurityIdentifier darfLesen)
+    public static async Task<int> LaufenAsync(string benutzerSid)
     {
+        SecurityIdentifier darfLesen;
+        try
+        {
+            darfLesen = new SecurityIdentifier(benutzerSid);
+        }
+        catch (ArgumentException)
+        {
+            Protokoll.Schreiben("Beendet: Die Aufgabe nennt keine gültige Benutzer-SID. einrichten.ps1 erneut ausführen.");
+            return 6;
+        }
+
         // Bibliotheken nur aus dem Programmordner und aus Windows laden, nie über den Suchpfad:
         // Darin stehen oft Ordner, in die jedes Programm schreiben darf.
         const uint programmUndWindows = 0x200 | 0x800;

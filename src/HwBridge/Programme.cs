@@ -40,7 +40,7 @@ internal static partial class Programme
         return zeilen
             .GroupBy(z => gruppieren ? z.Stand.Name.ToLowerInvariant() : z.Stand.Pid.ToString())
             .Select(g => new ProgrammZeile(
-                g.First().Stand.Name, g.Count(), g.Select(z => z.Stand.Pid).ToArray(),
+                Fremdtext.Saeubern(g.First().Stand.Name), g.Count(), g.Select(z => z.Stand.Pid).ToArray(),
                 Math.Round(Math.Clamp(g.Sum(z => z.Cpu), 0, 100), 1),
                 Math.Round(g.Sum(z => z.Stand.Arbeitsspeicher) / 1048576.0, 1), null))
             .ToList();
@@ -55,7 +55,7 @@ internal static partial class Programme
         {
             var puffer = new char[1024];
             var laenge = puffer.Length;
-            return QueryFullProcessImageName(griff, 0, puffer, ref laenge) ? new string(puffer, 0, laenge) : null;
+            return QueryFullProcessImageName(griff, 0, puffer, ref laenge) ? Fremdtext.Saeubern(new string(puffer, 0, laenge), Fremdtext.Pfad) : null;
         }
         finally
         {
