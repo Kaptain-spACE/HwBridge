@@ -4,7 +4,8 @@
 Sensoren, Komponenten, BIOS, Treiber und laufende Programme. Nur lesend, nur lokal.
 
 **Grundsatz:** Wir stellen nur die Schnittstelle, alles andere macht die KI. Nicht im Programm sind
-Bewertungen, Warnungen, gespeicherter Verlauf, eigene Oberfläche und Lüftersteuerung.
+Bewertungen, Warnungen, gespeicherter Verlauf, Messwertanzeige und Lüftersteuerung. Die einzige Oberfläche ist das
+Symbol neben der Uhr, das nur sagt, ob HwBridge läuft.
 
 ## Abfragen
 
@@ -22,13 +23,18 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 
 ## Aufbau
 
-Eine .exe mit zwei Aufgaben:
+Eine .exe mit drei Aufgaben:
 
 - `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (Laufwerke und RAM-Riegel alle 10) und schreibt den letzten Stand in eine Named Pipe.
   Nimmt selbst keine Eingaben an.
 - `HwBridge.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
+- `HwBridge.exe symbol` zeigt neben der Uhr einen Chip: grün mit frischen Werten, sonst grau. Läuft ohne Adminrechte in der
+  geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Symbol
+  ausblenden. Wieder einblenden: `& "C:\Program Files\HwBridge\HwBridge.exe" symbol`. Gezeichnet mit
+  `werkzeug/symbol-zeichnen.py`. Windows 11 versteckt neue Symbole: einblenden unter Einstellungen → Personalisierung →
+  Taskleiste → Weitere Taskleistensymbole.
 
 Voraussetzungen: Windows 10/11 (64 Bit), .NET-10-Laufzeit, Treiber [PawnIO](https://pawnio.eu).
 Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0).

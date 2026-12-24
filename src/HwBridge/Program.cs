@@ -9,6 +9,15 @@ switch (args)
     case ["hintergrund", var sid]:
         return await Hintergrund.LaufenAsync(sid);
 
+    case ["symbol"]:
+        // Fenster und Admin-Abfrage brauchen einen STA-Thread.
+        var ergebnis = 0;
+        var faden = new Thread(() => ergebnis = Symbol.Laufen());
+        faden.SetApartmentState(ApartmentState.STA);
+        faden.Start();
+        faden.Join();
+        return ergebnis;
+
     case ["mcp"]:
         var bau = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
         // stdout gehört allein dem MCP-Protokoll.
@@ -27,6 +36,6 @@ switch (args)
         return 0;
 
     default:
-        Console.Error.WriteLine("Aufruf: HwBridge.exe mcp | hintergrund <Benutzer-SID>");
+        Console.Error.WriteLine("Aufruf: HwBridge.exe mcp | symbol | hintergrund <Benutzer-SID>");
         return 2;
 }

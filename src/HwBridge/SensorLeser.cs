@@ -73,19 +73,24 @@ internal sealed class SensorLeser : IDisposable
             Probleme(Environment.IsPrivilegedProcess, pawnIo, punkte, _fehler.Values), punkte);
     }
 
+    public const string OhneRechte = "The background reader runs without administrator rights; CPU and mainboard sensors are unavailable.";
+    public const string OhneTreiber = "The PawnIO driver is not installed; CPU and mainboard sensors are unavailable.";
+    public const string OhneCpuTemperatur = "No CPU temperature could be read.";
+    public const string Lesefehler = "Read error: ";
+
     /// <summary>Sagt offen, was fehlt, damit eine leere Antwort nicht wie „alles gut" aussieht.</summary>
     internal static List<string> Probleme(
         bool erhoeht, string? pawnIo, IEnumerable<Messpunkt> punkte, IEnumerable<string> geraetefehler)
     {
         var liste = new List<string>();
         if (!erhoeht)
-            liste.Add("The background reader runs without administrator rights; CPU and mainboard sensors are unavailable.");
+            liste.Add(OhneRechte);
         if (pawnIo is null)
-            liste.Add("The PawnIO driver is not installed; CPU and mainboard sensors are unavailable.");
+            liste.Add(OhneTreiber);
         if (erhoeht && pawnIo is not null &&
             !punkte.Any(p => p.Type == "temperature" && p.Value > 0 && p.Id.Contains("cpu/", StringComparison.Ordinal)))
-            liste.Add("No CPU temperature could be read.");
-        liste.AddRange(geraetefehler.Select(f => "Read error: " + f));
+            liste.Add(OhneCpuTemperatur);
+        liste.AddRange(geraetefehler.Select(f => Lesefehler + f));
         return liste;
     }
 

@@ -8,15 +8,19 @@ $ErrorActionPreference = 'Stop'
 $Bericht = Join-Path $PSScriptRoot 'dist\einrichten.log'
 $ziel = Join-Path $env:ProgramFiles 'HwBridge'
 $name = 'HwBridge'
+$symbol = 'HwBridge Symbol'
 
 try {
     $quelle = Join-Path $PSScriptRoot 'dist'
     if (-not (Test-Path "$quelle\HwBridge.exe")) { throw "Nicht gebaut: $quelle" }
 
-    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
-        Stop-ScheduledTask -TaskName $name
-        Start-Sleep -Seconds 2
+    foreach ($aufgabe in $symbol, $name) {
+        if (Get-ScheduledTask -TaskName $aufgabe -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $aufgabe }
     }
+    # Auch ein von Hand gestartetes Symbol beenden, sonst bliebe die alte Fassung stehen.
+    Get-CimInstance Win32_Process -Filter "Name LIKE 'HwBridge.exe%'" | Where-Object CommandLine -match '\bsymbol\s*$' |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
 
     # Laufende MCP-Teile anderer Sitzungen halten Dateien offen. Sie werden nicht beendet:
     # Offene Dateien lassen sich umbenennen und verschwinden beim naechsten Lauf.
@@ -44,6 +48,13 @@ try {
     Register-ScheduledTask -TaskName $name -Action $aktion -Trigger $ausloeser -Principal $konto -Settings $regeln `
         -Description 'Liest Hardware-Sensoren fuer die MCP-Schnittstelle HwBridge (nur lesend).' -Force | Out-Null
     Start-ScheduledTask -TaskName $name
+
+    # Das Symbol neben der Uhr: als normaler Benutzer, ohne Adminrechte.
+    $aktion = New-ScheduledTaskAction -Execute "$ziel\HwBridge.exe" -Argument 'symbol' -WorkingDirectory $ziel
+    $konto = New-ScheduledTaskPrincipal -UserId $Benutzer -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $symbol -Action $aktion -Trigger $ausloeser -Principal $konto -Settings $regeln `
+        -Description 'Zeigt neben der Uhr, ob HwBridge laeuft.' -Force | Out-Null
+    Start-ScheduledTask -TaskName $symbol
     'OK' | Out-File $Bericht -Encoding utf8
 }
 catch {

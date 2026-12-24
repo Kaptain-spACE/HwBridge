@@ -101,7 +101,7 @@ internal static partial class Rohr
     {
         var besitzer = rohr.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
         if (besitzer is null || !(besitzer.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || besitzer.IsWellKnown(WellKnownSidType.LocalSystemSid)))
-            throw new NichtBereitException("Another program without administrator rights is posing as the background sensor reader. Its data was rejected. Tell the user.");
+            throw new NichtBereitException("Another program without administrator rights is posing as the background sensor reader. Its data was rejected. Tell the user.", Hindernis.FremdeQuelle);
     }
 
     public static async Task<Schnappschuss> HolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true)
@@ -116,10 +116,10 @@ internal static partial class Rohr
             using var puffer = new MemoryStream();
             await rohr.CopyToAsync(puffer, frist.Token);
             if (puffer.Length == 0)
-                throw new NichtBereitException("The background reader has just started and has no readings yet. Try again in a few seconds.");
+                throw new NichtBereitException("The background reader has just started and has no readings yet. Try again in a few seconds.", Hindernis.NochKeineWerte);
             var stand = JsonSerializer.Deserialize<Schnappschuss>(puffer.ToArray(), Json.Optionen)!;
             if (stand.Schema != Schnappschuss.AktuellesSchema)
-                throw new NichtBereitException("The background reader and the MCP server have different versions. Run the setup script again and restart the client.");
+                throw new NichtBereitException("The background reader and the MCP server have different versions. Run the setup script again and restart the client.", Hindernis.AndereFassung);
             return stand;
         }
         catch (Exception e) when (
@@ -129,9 +129,15 @@ internal static partial class Rohr
             throw new NichtBereitException(
                 "The background sensor reader is not reachable. It is the scheduled task 'HwBridge' and normally starts " +
                 "at logon. The user can start it in a terminal with administrator rights: schtasks /run /tn HwBridge . Sensor values are unknown until then. " +
-                $"({e.GetType().Name})");
+                $"({e.GetType().Name})", Hindernis.NichtErreichbar);
         }
     }
 }
 
-internal sealed class NichtBereitException(string text) : Exception(text);
+internal enum Hindernis { NichtErreichbar, NochKeineWerte, AndereFassung, FremdeQuelle }
+
+/// <summary>Der Text ist für die KI (Englisch), der Grund für das Symbol.</summary>
+internal sealed class NichtBereitException(string text, Hindernis grund) : Exception(text)
+{
+    public Hindernis Grund { get; } = grund;
+}
