@@ -1,0 +1,75 @@
+namespace HardwareBruecke;
+
+/// <summary>Der Teil mit Adminrechten: liest im Takt und gibt den letzten Stand über die Pipe heraus.</summary>
+internal static class Hintergrund
+{
+    private static readonly TimeSpan Takt = TimeSpan.FromSeconds(2);
+
+    public static async Task<int> LaufenAsync()
+    {
+        using var ende = new CancellationTokenSource();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { ende.Cancel(); } catch (ObjectDisposedException) { } };
+
+        Schnappschuss? stand = null;
+        // Zuerst die Pipe: Läuft schon ein Hintergrundteil, endet dieser hier, bevor er die Hardware anfasst.
+        var rohr = Rohr.BedienenAsync(Rohr.Name, () => Volatile.Read(ref stand), ende.Token);
+        if (rohr.IsFaulted)
+        {
+            Protokoll.Schreiben("Beendet, Pipe nicht verfügbar: " + rohr.Exception!.GetBaseException().Message);
+            return 3;
+        }
+
+        try
+        {
+            using var leser = new SensorLeser(Takt);
+            Protokoll.Schreiben("Gestartet.");
+            using var uhr = new PeriodicTimer(Takt);
+            var letzte = "";
+            do
+            {
+                var neu = leser.Lesen();
+                Volatile.Write(ref stand, neu);
+
+                var probleme = string.Join(" | ", neu.Problems);
+                if (probleme != letzte) Protokoll.Schreiben(probleme.Length == 0 ? "Keine Probleme." : probleme);
+                letzte = probleme;
+
+                if (rohr.IsCompleted)
+                {
+                    Protokoll.Schreiben("Pipe ausgefallen: " + rohr.Exception?.GetBaseException().Message);
+                    return 4;
+                }
+            } while (await uhr.WaitForNextTickAsync(ende.Token));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Protokoll.Schreiben("Abgebrochen: " + e);
+            return 1;
+        }
+        return 0;
+    }
+}
+
+/// <summary>
+/// Kleines Protokoll neben der .exe. Der Programmordner ist nur für Admins beschreibbar; ein
+/// Protokoll an einem frei beschreibbaren Ort könnte einem Prozess mit Adminrechten untergeschoben werden.
+/// </summary>
+internal static class Protokoll
+{
+    private const long Obergrenze = 256 * 1024;
+
+    public static void Schreiben(string text)
+    {
+        try
+        {
+            var datei = Path.Combine(AppContext.BaseDirectory, "hintergrund.log");
+            if (File.Exists(datei) && new FileInfo(datei).Length > Obergrenze) File.Delete(datei);
+            File.AppendAllText(datei, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}  {text}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Ohne Protokoll weiterlaufen ist besser als gar nicht.
+        }
+    }
+}
