@@ -6,6 +6,8 @@
 [Setup]
 AppId={{BEF001CA-A707-43F6-9801-41AC344592D1}
 AppName=HwBridge
+AppPublisher=Florian Hilpoltsteiner
+AppPublisherURL=https://hilpoltsteiner.eu/hwbridge/
 AppVersion={#Fassung}
 AppVerName=HwBridge {#Fassung}
 UninstallDisplayName=HwBridge

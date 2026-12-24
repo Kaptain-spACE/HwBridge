@@ -1,0 +1,89 @@
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(schrift/Barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(schrift/Barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(schrift/BarlowCondensed-600.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07160f);--ink:light-dark(#08231a,#e8f3ec);--leise:light-dark(#40594e,#a5bcb0);--linie:light-dark(#bfd2c8,#234638);--platine:#0a5a3a;--tief:#063f28;--gold:#f2c230;--link:light-dark(#0a5a3a,#7fdca8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.2vw,60px)}
+h2{font-size:clamp(30px,3.6vw,42px);margin-bottom:.7em}
+h3{font-size:24px;margin-bottom:.35em}
+p{margin:0;max-width:62ch}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.band{padding:clamp(44px,6vw,84px) max(5vw,18px)}
+.band>*,header nav{max-width:1180px;margin-inline:auto}
+
+header{background:var(--platine);color:#fff}
+header a{color:#fff}
+header nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;padding:14px 0}
+header{padding-inline:max(5vw,18px)}
+nav a{text-decoration:none;padding:10px 0}
+nav a:hover{text-decoration:underline}
+nav .marke{font:600 26px/1 "Barlow Condensed",sans-serif;margin-right:auto;display:flex;align-items:center;gap:10px}
+nav svg{width:26px;height:26px}
+.held{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(24px,4vw,60px);align-items:center;padding:clamp(20px,3vw,44px) 0 clamp(40px,5vw,72px)}
+.held p{font-size:19px;margin:22px 0 28px;color:#e2f3ea}
+.held small{display:block;margin-top:14px;font-size:15px;color:#c5e3d4}
+.knopf{display:inline-block;background:var(--gold);color:#1d1500!important;font-weight:600;font-size:18px;text-decoration:none;padding:14px 24px;border-radius:4px}
+.knopf:hover{background:#ffd65a}
+.brett{width:100%;height:auto;display:block}
+.brett text{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:21px;fill:#fff}
+.brett .wert{font-size:30px}
+.brett .dunkel{fill:#10251c}
+.dreh{transform-box:fill-box;transform-origin:center;animation:dreh 1.6s linear infinite}
+@keyframes dreh{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.dreh{animation:none}html{scroll-behavior:auto}}
+
+.fragen{list-style:none;padding:0;margin-block:0;border-top:2px solid var(--ink)}
+.fragen li{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:6px 40px;padding:20px 0;border-bottom:1px solid var(--linie);align-items:baseline}
+.fragen b{font:600 clamp(23px,2.5vw,29px)/1.15 "Barlow Condensed","Arial Narrow",sans-serif}
+.fragen span,.leise{color:var(--leise)}
+
+.weg{background:var(--tief);color:#fff}
+.weg ol{list-style:none;padding:0;margin-block:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.weg li{padding:44px 26px 0 0;position:relative;color:#d5ebe0}
+.weg li::before{content:"";position:absolute;top:12px;left:0;right:0;height:4px;background:#2f9c69}
+.weg li:last-child::before{right:auto;width:24px}
+.weg li::after{content:"";position:absolute;top:3px;left:0;width:22px;height:22px;border-radius:50%;background:var(--tief);border:6px solid var(--gold)}
+.weg h3{color:#fff}
+.weg .leise{color:#c5e3d4;margin-top:36px}
+
+.gold{background:var(--gold);color:#1d1500}
+.gold dl{margin-block:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 56px}
+.gold dt{font:600 24px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;margin-bottom:6px}
+.gold dd{margin:0;max-width:56ch}
+.gold .breit{grid-column:1/-1}.gold .breit dd{max-width:none}
+
+.zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 56px}
+.zwei p+p{margin-top:14px}
+pre{overflow-x:auto;background:light-dark(#e6f1eb,#0e2a1e);padding:16px;margin:14px 0 0;font:15px/1.5 Consolas,ui-monospace,monospace;border-radius:4px}
+.pruef button+p{margin-top:22px}
+.pruef code{overflow-wrap:anywhere;font:15px/1.6 Consolas,ui-monospace,monospace}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 18px;margin-top:12px;border:2px solid currentColor;border-radius:4px;background:none;color:var(--link);cursor:pointer}
+button:hover{background:var(--platine);border-color:var(--platine);color:#fff}
+
+footer{background:var(--platine);color:#e2f3ea;padding:28px max(5vw,18px)}
+footer div{max-width:1180px;margin:auto;display:flex;flex-wrap:wrap;gap:6px 28px}
+footer a{color:#fff;padding:8px 0}
+footer span{margin-right:auto;padding:8px 0}
+@media(max-width:820px){
+ .held,.zwei,.gold dl{grid-template-columns:minmax(0,1fr)}
+ .fragen li{grid-template-columns:minmax(0,1fr)}
+ .weg ol{grid-template-columns:minmax(0,1fr)}
+ .weg li{padding:0 0 30px 44px}
+ .weg li::before{top:4px;bottom:-4px;left:9px;right:auto;width:4px;height:auto}
+ .weg li:last-child::before{display:none}
+ .weg li::after{top:2px}
+}
+@media(max-width:560px){header nav a:not(.marke){font-size:16px}header nav{gap:0 20px}nav .marke{width:100%}}
+
+.text{max-width:760px}.text h2{margin-top:1.6em;font-size:30px;margin-bottom:.4em}.text p+p{margin-top:12px}
+.brett .klein{font-size:19px}#hinweis{margin-top:22px;max-width:1180px}pre+.leise{margin-top:12px}
+.gold a{color:inherit;font-weight:600}
+form label{display:block;font-weight:600;margin:22px 0 6px}form label span{display:block;font-weight:400;color:var(--leise);font-size:15px}
+input,textarea{width:100%;font:17px/1.4 Barlow,"Segoe UI",sans-serif;color:inherit;background:var(--bg);border:2px solid light-dark(#6d897c,#5b7f6e);border-radius:4px;padding:11px 12px}
+form button{background:var(--gold);border-color:var(--gold);color:#1d1500;font-size:18px;margin:24px 0 14px;padding:12px 22px}form button:hover{background:#ffd65a;border-color:#ffd65a;color:#1d1500}
+.falle{position:absolute;left:-9999px}.fehler{margin-top:18px;padding:12px 16px;background:var(--gold);color:#1d1500;font-weight:600}

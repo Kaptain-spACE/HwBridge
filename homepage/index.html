@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>HwBridge: Frag deine KI, wie es deinem PC geht</title>
+<meta name="description" content="HwBridge zeigt KI-Programmen wie Claude die Messwerte deines Windows-PCs: Temperaturen, Lüfter, Verbrauch, Treiber und laufende Programme. Nur lesend.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://hilpoltsteiner.eu/hwbridge/">
+<link rel="icon" href="symbol.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header>
+ <nav aria-label="Seite">
+  <a class="marke" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6 0h2v4h3V0h2v4h3V0h2v4h2v2h4v2h-4v3h4v2h-4v3h4v2h-4v2h-2v4h-2v-4h-3v4h-2v-4H8v4H6v-4H4v-2H0v-2h4v-3H0v-2h4V8H0V6h4V4h2z"/><path fill="#0a5a3a" d="M8 8h8v8H8z"/></svg>HwBridge</a>
+  <a href="#einrichten">Einrichten</a><a href="#wissen">Vorher wissen</a><a href="#technik">Technik</a>
+ </nav>
+ <div class="held">
+  <div>
+   <h1>Frag deine KI, wie es deinem PC geht</h1>
+   <p>HwBridge zeigt KI-Programmen wie Claude die Messwerte deines Windows-PCs: Temperaturen, Lüfter, Verbrauch, Treiber und laufende Programme. Es liest nur und verstellt nichts.</p>
+   <a class="knopf" href="HwBridge-Setup.exe">Setup herunterladen</a>
+   <small>Kostenlos. Für Windows 10 und 11 mit 64 Bit, 29 MB, Version 0.4.0</small>
+  </div>
+  <svg class="brett" viewBox="0 0 520 510" role="img" aria-label="Gezeichnetes Mainboard mit Messwerten: CPU 61 Grad, Arbeitsspeicher 36 Grad, SSD 33 Grad, Grafikkarte 35 Grad, Lüfter 1123 Umdrehungen">
+   <defs>
+    <linearGradient id="metall" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4f7f5"/><stop offset="1" stop-color="#b4c2bb"/></linearGradient>
+    <linearGradient id="karte" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b3a34"/><stop offset="1" stop-color="#111c17"/></linearGradient>
+    <g id="fluegel"><path id="f1" d="M0 0C-4-16 6-30 20-30 24-18 14-6 0 0"/><use href="#f1" transform="rotate(72)"/><use href="#f1" transform="rotate(144)"/><use href="#f1" transform="rotate(216)"/><use href="#f1" transform="rotate(288)"/></g>
+   </defs>
+   <path d="M18 18h494v482H18z" fill="#042c1c"/>
+   <path d="M8 8h494v482H8z" fill="#0f7a4f"/>
+   <path d="M8 8h494v3H11v479H8z" fill="#3fb181"/>
+   <g fill="none" stroke="#25976a" stroke-width="3"><path d="M232 214v30l26 26h56l20-20M216 214v38l34 34h90l24-24M200 214v46l-30 30v24M184 214v40l-34 34v26M292 90h30M292 104h30M292 118h30M292 132h30M292 146h30M292 160h30M110 300v24l12 12M96 300v36M396 300l30 30v22M412 296l30 30v26"/></g>
+   <g fill="#f2c230"><circle cx="28" cy="28" r="9"/><circle cx="482" cy="28" r="9"/><circle cx="28" cy="470" r="9"/><circle cx="482" cy="470" r="9"/></g>
+   <g fill="#0a5a3a"><circle cx="28" cy="28" r="5"/><circle cx="482" cy="28" r="5"/><circle cx="28" cy="470" r="5"/><circle cx="482" cy="470" r="5"/></g>
+   <g><path d="M60 60h46v156H60z" fill="#8fa39a"/><path d="M60 60h6v156h-6zM72 60h6v156h-6zM84 60h6v156h-6zM96 60h6v156h-6z" fill="#cfdbd5"/><path d="M124 24h166v28H124z" fill="#8fa39a"/><path d="M124 24h166v5H124zM124 34h166v5H124zM124 44h166v4H124z" fill="#cfdbd5"/></g>
+   <path d="M128 64h164v164H128z" fill="#0a4a30"/><path d="M134 70h152v152H134z" fill="#d8b93f"/><path d="M148 84h124v124H148z" fill="url(#metall)"/><path d="M148 84h124v3H151v121h-3z" fill="#fff"/>
+   <text class="dunkel" x="210" y="134" text-anchor="middle">CPU</text><text class="wert dunkel" x="210" y="170" text-anchor="middle">61 °C</text>
+   <g><path d="M326 34h20v214h-20zM358 34h20v214h-20zM390 34h20v214h-20zM422 34h20v214h-20z" fill="#063f28"/><path d="M360 42h16v198h-16zM424 42h16v198h-16z" fill="#16211c"/><path d="M360 42h4v198h-4zM424 42h4v198h-4z" fill="#46584f"/><path d="M366 56h8v24h-8zM366 88h8v24h-8zM366 120h8v24h-8zM366 152h8v24h-8zM366 184h8v24h-8zM430 56h8v24h-8zM430 88h8v24h-8zM430 120h8v24h-8zM430 152h8v24h-8zM430 184h8v24h-8z" fill="#5c7067"/></g>
+   <text x="442" y="278" text-anchor="end">Speicher 36 °C</text>
+   <g><path d="M52 250h132v36H52z" fill="#16211c"/><path d="M52 250h132v3H52z" fill="#46584f"/><path d="M46 256h6v24h-6z" fill="#f2c230"/><circle cx="174" cy="268" r="5" fill="#cfdbd5"/></g><text x="62" y="275" class="klein">SSD 33 °C</text>
+   <g><path d="M34 322h420v112H34z" fill="#042c1c"/><path d="M26 314h420v112H26z" fill="url(#karte)"/><path d="M26 314h420v4H26z" fill="#64776e"/><path d="M60 426h196v12H60z" fill="#f2c230"/><path d="M446 322h12v96h-12z" fill="#b4c2bb"/>
+    <circle cx="86" cy="370" r="42" fill="#0b130f"/><circle cx="180" cy="370" r="42" fill="#0b130f"/><g fill="#4b5f55"><use href="#fluegel" transform="translate(86 370)"/><use href="#fluegel" transform="translate(180 370)"/></g><circle cx="86" cy="370" r="9" fill="#8fa39a"/><circle cx="180" cy="370" r="9" fill="#8fa39a"/></g>
+   <text x="244" y="360">Grafikkarte</text><text class="wert" x="244" y="394">35 °C, 68 W</text>
+   <g transform="translate(330 466)"><circle r="17" fill="#063f28"/><g fill="#e2f3ea" transform="scale(.5)"><g class="dreh"><use href="#fluegel"/></g></g></g><text x="356" y="473">1123 U/min</text>
+   <text x="60" y="473" class="klein">HwBridge</text>
+  </svg>
+ </div>
+</header>
+<main>
+<section class="band">
+ <h2>Das kannst du danach fragen</h2>
+ <ul class="fragen">
+  <li><b>Warum ist mein PC gerade so laut?</b><span>Lüfterdrehzahlen, Temperaturen und die Programme, die gerade am meisten rechnen</span></li>
+  <li><b>Wird meine Grafikkarte beim Spielen zu heiß?</b><span>Temperatur, Verbrauch, Takt und Auslastung, mit Minimum, Maximum und Mittel seit dem Start</span></li>
+  <li><b>Welche Treiber sind alt?</b><span>Alle Treiber mit Hersteller, Version und Datum</span></li>
+  <li><b>Läuft mein Arbeitsspeicher so schnell, wie er soll?</b><span>Module, Takt, Mainboard und BIOS-Version</span></li>
+  <li><b>Was bremst meinen PC?</b><span>Laufende Programme mit Prozessorlast und Speicherbedarf</span></li>
+ </ul>
+ <p class="leise" id="hinweis">Die Werte auf dem gezeichneten Mainboard hat HwBridge auf unserem eigenen PC gemessen. Welche Werte es bei dir gibt, hängt von deiner Hardware ab.</p>
+</section>
+<section class="band weg" id="einrichten">
+ <h2>In ein paar Minuten eingerichtet</h2>
+ <ol>
+  <li><h3>Setup starten</h3><p>Windows warnt, weil das Setup nicht signiert ist. Klick auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.</p></li>
+  <li><h3>Treiber bestätigen</h3><p>Für CPU und Mainboard braucht es den Treiber PawnIO. Fehlt er, fragt das Setup und lädt ihn vom Hersteller.</p></li>
+  <li><h3>KI-Programm neu starten</h3><p>Claude Code und die Claude-App verbindet das Setup von selbst. Für andere Programme zeigt es den Eintrag zum Kopieren.</p></li>
+  <li><h3>Fragen stellen</h3><p>Ein grüner Chip neben der Uhr zeigt, dass HwBridge läuft. Es startet ab jetzt mit Windows.</p></li>
+ </ol>
+ <p class="leise">Entfernen kannst du es jederzeit unter Einstellungen, Apps, Installierte Apps.</p>
+</section>
+<section class="band gold" id="wissen">
+ <h2>Das solltest du vorher wissen</h2>
+ <dl>
+  <div class="breit"><dt>Es ist ein Hobbyprojekt</dt><dd>HwBridge ist neu und bisher nur auf unserem eigenen PC getestet. Falls bei dir Werte fehlen oder nicht stimmen, gib uns gerne <a href="feedback.php">Feedback</a>.</dd></div>
+  <div><dt>Deine KI sendet, was sie abfragt</dt><dd>HwBridge selbst baut keine Verbindung ins Internet auf. Die KI schickt die abgefragten Werte aber an ihren Anbieter, auch Programmnamen und Pfade. In Pfaden kann dein Windows-Benutzername stehen.</dd></div>
+  <div><dt>Ein Teil läuft mit Systemrechten</dt><dd>Anders lassen sich die Sensoren nicht lesen. Dieser Teil nimmt keine Befehle an und ist aus dem Netzwerk nicht erreichbar. Lies den Quelltext, wenn du es genau wissen willst.</dd></div>
+  <div><dt>Anti-Cheat in Spielen</dt><dd>FACEIT verlangt eine aktuelle Fassung von PawnIO. Unser Setup lädt eine passende. Hast du schon eine ältere, aktualisiere sie auf pawnio.eu.</dd></div>
+  <div><dt>Laptops und USB-Laufwerke</dt><dd>Im Akkubetrieb lesen wir Grafikkarten von NVIDIA und AMD nicht aus, damit sie schlafen können. Werte von USB-Laufwerken zeigt HwBridge nicht.</dd></div>
+ </dl>
+</section>
+<section class="band" id="technik">
+ <h2>Für alle, die es genauer wissen wollen</h2>
+ <div class="zwei">
+  <div>
+   <h3>Schnittstelle</h3>
+   <p>HwBridge ist ein lokaler MCP-Server. Jedes KI-Programm, das MCP über stdio spricht, kann ihn nutzen. Den fertigen Eintrag mit dem Pfad auf deinem PC zeigt das Setup am Ende an.</p>
+   <p>Meistens sieht er so aus:</p>
+   <pre id="eintrag">{
+  "mcpServers": {
+    "hwbridge": {
+      "command": "C:\\Program Files\\HwBridge\\HwBridge.exe",
+      "args": ["mcp"]
+    }
+  }
+}</pre>
+   <p class="leise">Liegt Windows bei dir nicht auf Laufwerk C, ist der Pfad ein anderer.</p>
+   <button type="button" data-kopie="eintrag">Eintrag kopieren</button>
+  </div>
+  <div class="pruef">
+   <h3>Quelltext und Prüfsumme</h3>
+   <p>Der Quelltext liegt auf <a href="https://github.com/Kaptain-spACE/HwBridge">GitHub</a> unter der MIT-Lizenz. Die Sensoren liest die Bibliothek <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">LibreHardwareMonitor</a>.</p>
+   <p>SHA-256 des Setups:<br><code id="summe">c5e217e2773007276b90d0220bd3c55db622a8f8c35d0e866c36e09246555c2e</code></p>
+   <button type="button" data-kopie="summe">Prüfsumme kopieren</button>
+   <p>So prüfst du die Datei in PowerShell:</p>
+   <pre>Get-FileHash .\HwBridge-Setup.exe</pre>
+  </div>
+ </div>
+</section>
+</main>
+<footer><div><span>HwBridge von Florian Hilpoltsteiner</span><a href="https://github.com/Kaptain-spACE/HwBridge">Quelltext</a><a href="feedback.php">Feedback</a><a href="impressum.html">Impressum und Datenschutz</a></div></footer>
+<script src="kopieren.js"></script>
+</body>
+</html>

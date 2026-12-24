@@ -1,0 +1,14 @@
+Options -Indexes
+DirectoryIndex index.html
+AddType application/octet-stream .exe
+AddType font/woff2 .woff2
+AddType image/svg+xml .svg
+Header set X-Content-Type-Options "nosniff"
+Header set Referrer-Policy "strict-origin-when-cross-origin"
+<FilesMatch "\.html$">
+  Header set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+<FilesMatch "\.(exe|css|js)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>

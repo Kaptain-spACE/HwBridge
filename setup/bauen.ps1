@@ -45,9 +45,16 @@ foreach ($eintrag in $deps.libraries.PSObject.Properties | Where-Object { $_.Val
 }
 $volltexte += Get-ChildItem "$PSScriptRoot\lizenzen" -File |
     ForEach-Object { "==== $($_.BaseName) ====", '', (Get-Content $_.FullName -Raw -Encoding UTF8), '' }
+Copy-Item "$wurzel\LICENSE" "$programm\LICENSE.txt"
 $hinweise + $volltexte | Out-File "$programm\LIZENZEN.txt" -Encoding utf8
 
 & $iscc /Qp "/DFassung=$fassung" "$PSScriptRoot\HwBridge.iss"
 if ($LASTEXITCODE) { throw 'Setup fehlgeschlagen.' }
 $setup = Get-Item "$wurzel\dist\HwBridge-Setup.exe"
+# Die Homepage nennt Fassung, Groesse und Pruefsumme genau dieses Setups.
+$seite = "$wurzel\homepage\index.html"
+$html = [IO.File]::ReadAllText($seite)
+$html = $html -replace '(<code id="summe">)[0-9a-f]*', ('${1}' + (Get-FileHash $setup).Hash.ToLowerInvariant())
+$html = $html -replace '\d+ MB, Version [\d.]+', ('{0:N0} MB, Version {1}' -f ($setup.Length / 1MB), $fassung)
+[IO.File]::WriteAllText($seite, $html)
 '{0}, {1:N1} MB, SHA-256 {2}' -f $setup.FullName, ($setup.Length / 1MB), (Get-FileHash $setup).Hash

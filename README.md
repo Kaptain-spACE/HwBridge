@@ -3,6 +3,8 @@
 Über diese Schnittstelle (MCP) lesen KI-Programme die Hardware eines Windows-PCs aus:
 Sensoren, Komponenten, BIOS, Treiber und laufende Programme. Nur lesend, nur lokal.
 
+**Setup und Einrichtung: [hilpoltsteiner.eu/hwbridge](https://hilpoltsteiner.eu/hwbridge/)**
+
 **Grundsatz:** Wir stellen nur die Schnittstelle, alles andere macht die KI. Nicht im Programm sind
 Bewertungen, Warnungen, gespeicherter Verlauf, Messwertanzeige und Lüftersteuerung. Die einzige Oberfläche ist das
 Symbol neben der Uhr, das nur sagt, ob HwBridge läuft.
@@ -102,3 +104,8 @@ Die Versionsnummer steht nur in `src/HwBridge/HwBridge.csproj`, Adresse und Prü
 - **Board-Kanäle ohne Namen** („Voltage #2“, „Fan #1“) werden unverändert durchgereicht.
 
 Alle Sonderfälle stehen in `src/HwBridge/Einordnung.cs`.
+
+## Lizenz
+
+[MIT](LICENSE). Die verwendeten Bibliotheken behalten ihre eigenen Lizenzen; das Setup legt sie als `LIZENZEN.txt` bei.
+Die Homepage liegt in `homepage/`, ihre Schrift Barlow steht unter der [OFL](homepage/schrift/OFL.txt).
