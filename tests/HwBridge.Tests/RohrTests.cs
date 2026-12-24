@@ -1,10 +1,12 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 
 namespace HwBridge.Tests;
 
 public abstract class RohrTestBasis
 {
     protected readonly string _name = "HwBridge.Test." + Guid.NewGuid().ToString("N");
+    protected static readonly SecurityIdentifier Ich = WindowsIdentity.GetCurrent().User!;
 
     private protected static Schnappschuss Gross() => Proben.Stand(DateTimeOffset.Now,
         [.. Enumerable.Range(0, 3000).Select(i => Proben.Punkt($"/x/{i}", "Gerät mit Ümläuten", $"Sensor {i}", wert: i % 7 == 0 ? null : i))]);
@@ -17,9 +19,9 @@ public class RohrTests : RohrTestBasis
     {
         using var ende = new CancellationTokenSource();
         var stand = Gross();
-        var server = Rohr.BedienenAsync(_name, () => stand, ende.Token);
+        var server = Rohr.BedienenAsync(_name, Ich, () => stand, ende.Token);
 
-        var antworten = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Rohr.HolenAsync(_name, CancellationToken.None)));
+        var antworten = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false)));
         Assert.All(antworten, a =>
         {
             Assert.Equal(stand.Time, a.Time);
@@ -30,12 +32,48 @@ public class RohrTests : RohrTestBasis
         await server;
     }
 
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("localhost")]
+    public async Task Ueber_das_Netzwerk_ist_nichts_zu_lesen(string rechner)
+    {
+        using var ende = new CancellationTokenSource();
+        var server = Rohr.BedienenAsync(_name, Ich, Gross, ende.Token);
+        await using (var fern = new NamedPipeClientStream(rechner, _name, PipeDirection.In))
+            await Assert.ThrowsAnyAsync<Exception>(() => fern.ConnectAsync(1500));
+        // Gegenprobe: Lokal geht es weiterhin.
+        Assert.NotEmpty((await Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false)).Sensors);
+        ende.Cancel();
+        await server;
+    }
+
+    [Fact]
+    public async Task Ein_anderer_Benutzer_darf_nicht_lesen()
+    {
+        using var ende = new CancellationTokenSource();
+        var server = Rohr.BedienenAsync(_name, new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null), Gross, ende.Token);
+        await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false));
+        ende.Cancel();
+        await server;
+    }
+
+    [Fact]
+    public async Task Werte_von_einem_Programm_ohne_Adminrechte_werden_verworfen()
+    {
+        using var ende = new CancellationTokenSource();
+        var server = Rohr.BedienenAsync(_name, Ich, Gross, ende.Token);
+        var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None));
+        Assert.Contains("posing", e.Message);
+        ende.Cancel();
+        await server;
+    }
+
     [Fact]
     public async Task Ein_zweiter_Hintergrundteil_wird_abgewiesen()
     {
         using var ende = new CancellationTokenSource();
-        var erster = Rohr.BedienenAsync(_name, () => null, ende.Token);
-        await Assert.ThrowsAnyAsync<Exception>(() => Rohr.BedienenAsync(_name, () => null, ende.Token));
+        var erster = Rohr.BedienenAsync(_name, Ich, () => null, ende.Token);
+        await Assert.ThrowsAnyAsync<Exception>(() => Rohr.BedienenAsync(_name, Ich, () => null, ende.Token));
         ende.Cancel();
         await erster;
     }
@@ -44,7 +82,7 @@ public class RohrTests : RohrTestBasis
     public async Task Der_Server_nimmt_keine_Eingaben_an()
     {
         using var ende = new CancellationTokenSource();
-        var server = Rohr.BedienenAsync(_name, () => null, ende.Token);
+        var server = Rohr.BedienenAsync(_name, Ich, () => null, ende.Token);
         await using var schreiber = new NamedPipeClientStream(".", _name, PipeDirection.InOut);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => schreiber.ConnectAsync(2000));
         ende.Cancel();
@@ -55,8 +93,8 @@ public class RohrTests : RohrTestBasis
     public async Task Ohne_ersten_Messwert_kommt_ein_eigener_Hinweis()
     {
         using var ende = new CancellationTokenSource();
-        var server = Rohr.BedienenAsync(_name, () => null, ende.Token);
-        var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None));
+        var server = Rohr.BedienenAsync(_name, Ich, () => null, ende.Token);
+        var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false));
         Assert.Contains("just started", e.Message);
         ende.Cancel();
         await server;
@@ -70,12 +108,12 @@ public class RohrFristTests : RohrTestBasis
     public async Task Wer_verbindet_und_nicht_liest_blockiert_die_anderen_nicht_dauerhaft()
     {
         using var ende = new CancellationTokenSource();
-        var server = Rohr.BedienenAsync(_name, Gross, ende.Token);
+        var server = Rohr.BedienenAsync(_name, Ich, Gross, ende.Token);
         await using var stur = new NamedPipeClientStream(".", _name, PipeDirection.In);
         await stur.ConnectAsync(2000);
 
         await Task.Delay(TimeSpan.FromSeconds(6));
-        Assert.Equal(3000, (await Rohr.HolenAsync(_name, CancellationToken.None)).Sensors.Count);
+        Assert.Equal(3000, (await Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false)).Sensors.Count);
 
         ende.Cancel();
         await server;
@@ -88,7 +126,7 @@ public class RohrOhneServerTests : RohrTestBasis
     [Fact]
     public async Task Ohne_Hintergrundteil_kommt_eine_verstaendliche_Meldung()
     {
-        var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None));
+        var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false));
         Assert.Contains("schtasks /run", e.Message);
     }
 }

@@ -1,3 +1,4 @@
+using System.Security.Principal;
 using HwBridge;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -5,8 +6,9 @@ using Microsoft.Extensions.Logging;
 
 switch (args)
 {
-    case ["hintergrund"]:
-        return await Hintergrund.LaufenAsync();
+    // Die SID nennt den einen Benutzer, der die Werte lesen darf.
+    case ["hintergrund", var sid]:
+        return await Hintergrund.LaufenAsync(new SecurityIdentifier(sid));
 
     case ["mcp"]:
         var bau = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
@@ -26,6 +28,6 @@ switch (args)
         return 0;
 
     default:
-        Console.Error.WriteLine("Aufruf: HwBridge.exe mcp | hintergrund");
+        Console.Error.WriteLine("Aufruf: HwBridge.exe mcp | hintergrund <Benutzer-SID>");
         return 2;
 }

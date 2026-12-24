@@ -1,18 +1,34 @@
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+
 namespace HwBridge;
 
-/// <summary>Der Teil mit Adminrechten: liest im Takt und gibt den letzten Stand über die Pipe heraus.</summary>
-internal static class Hintergrund
+/// <summary>
+/// Der Teil mit Systemrechten: liest im Takt und gibt den letzten Stand über die Pipe heraus.
+/// Er läuft als Systemkonto statt als Benutzer mit Adminrechten: .NET lädt Code über Umgebungsvariablen nach,
+/// und die des Benutzers kann jedes Programm ohne Rückfrage ändern.
+/// </summary>
+internal static partial class Hintergrund
 {
     private static readonly TimeSpan Takt = TimeSpan.FromSeconds(2);
 
-    public static async Task<int> LaufenAsync()
+    public static async Task<int> LaufenAsync(SecurityIdentifier darfLesen)
     {
+        // Bibliotheken nur aus dem Programmordner und aus Windows laden, nie über den Suchpfad:
+        // Darin stehen oft Ordner, in die jedes Programm schreiben darf.
+        const uint programmUndWindows = 0x200 | 0x800;
+        if (!SetDefaultDllDirectories(programmUndWindows))
+        {
+            Protokoll.Schreiben("Beendet: Suchpfad für Bibliotheken ließ sich nicht einschränken.");
+            return 5;
+        }
+
         using var ende = new CancellationTokenSource();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { ende.Cancel(); } catch (ObjectDisposedException) { } };
 
         Schnappschuss? stand = null;
         // Zuerst die Pipe: Läuft schon ein Hintergrundteil, endet dieser hier, bevor er die Hardware anfasst.
-        var rohr = Rohr.BedienenAsync(Rohr.Name, () => Volatile.Read(ref stand), ende.Token);
+        var rohr = Rohr.BedienenAsync(Rohr.Name, darfLesen, () => Volatile.Read(ref stand), ende.Token);
         if (rohr.IsFaulted)
         {
             Protokoll.Schreiben("Beendet, Pipe nicht verfügbar: " + rohr.Exception!.GetBaseException().Message);
@@ -49,6 +65,10 @@ internal static class Hintergrund
         }
         return 0;
     }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetDefaultDllDirectories(uint orte);
 }
 
 /// <summary>

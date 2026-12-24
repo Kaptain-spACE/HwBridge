@@ -32,10 +32,12 @@ try {
     }
     Get-ChildItem $quelle -Exclude '*.log' | Copy-Item -Destination $ziel -Recurse -Force
 
-    # Mit Adminrechten beim Anmelden, ohne Zeitgrenze, auch im Akkubetrieb.
-    $aktion = New-ScheduledTaskAction -Execute "$ziel\HwBridge.exe" -Argument 'hintergrund' -WorkingDirectory $ziel
+    # Als Systemkonto, nicht als Benutzer mit Adminrechten: Dessen Umgebungsvariablen kann jedes
+    # Programm aendern und darueber Code in .NET-Programme laden. Lesen darf nur der angegebene Benutzer.
+    $sid = (New-Object Security.Principal.NTAccount $Benutzer).Translate([Security.Principal.SecurityIdentifier]).Value
+    $aktion = New-ScheduledTaskAction -Execute "$ziel\HwBridge.exe" -Argument "hintergrund $sid" -WorkingDirectory $ziel
     $ausloeser = New-ScheduledTaskTrigger -AtLogOn -User $Benutzer
-    $konto = New-ScheduledTaskPrincipal -UserId $Benutzer -LogonType Interactive -RunLevel Highest
+    $konto = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
     $regeln = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
         -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)

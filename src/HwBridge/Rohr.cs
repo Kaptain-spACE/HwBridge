@@ -1,7 +1,9 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace HwBridge;
 
@@ -10,14 +12,15 @@ namespace HwBridge;
 /// Der Hintergrundteil hat Adminrechte und nimmt deshalb bewusst KEINE Eingaben an. Er schreibt
 /// jedem Verbundenen den letzten Schnappschuss und trennt.
 /// </summary>
-internal static class Rohr
+internal static partial class Rohr
 {
     public const string Name = "HwBridge.v1";
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(5);
 
-    public static async Task BedienenAsync(string name, Func<Schnappschuss?> quelle, CancellationToken ende)
+    public static async Task BedienenAsync(
+        string name, SecurityIdentifier leser, Func<Schnappschuss?> quelle, CancellationToken ende)
     {
-        await using var rohr = Erstellen(name);
+        await using var rohr = Erstellen(name, leser);
         while (!ende.IsCancellationRequested)
         {
             try
@@ -49,23 +52,59 @@ internal static class Rohr
         }
     }
 
-    private static NamedPipeServerStream Erstellen(string name)
+    private static unsafe NamedPipeServerStream Erstellen(string name, SecurityIdentifier leser)
     {
+        const uint nurAusgabe = 0x2, ersteInstanz = 0x00080000, asynchron = 0x40000000;
+        const uint keineFernzugriffe = 0x8;
+
+        // Nur der angegebene Benutzer darf verbinden, und nur lesend.
         var rechte = new PipeSecurity();
-        using var ich = WindowsIdentity.GetCurrent();
-        // Der eigene Benutzer darf nur lesen, Zugriffe über das Netzwerk sind gesperrt.
         rechte.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
-        rechte.AddAccessRule(new PipeAccessRule(ich.User!, PipeAccessRights.Read, AccessControlType.Allow));
+        rechte.AddAccessRule(new PipeAccessRule(leser, PipeAccessRights.Read, AccessControlType.Allow));
 
-        // FirstPipeInstance: schlägt fehl, wenn der Name schon vergeben ist. Damit läuft immer nur
-        // ein Hintergrundteil, und niemand kann sich unbemerkt davorsetzen.
-        return NamedPipeServerStreamAcl.Create(
-            name, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, 0, 256 * 1024, rechte);
+        // Direkt über Windows, weil .NET die Sperre für Fernzugriffe nicht anbietet.
+        // ersteInstanz: schlägt fehl, wenn der Name schon vergeben ist. Damit läuft immer nur ein
+        // Hintergrundteil, und niemand kann sich unbemerkt davorsetzen.
+        fixed (byte* beschreibung = rechte.GetSecurityDescriptorBinaryForm())
+        {
+            var sicherheit = new Sicherheitsangaben { Laenge = sizeof(Sicherheitsangaben), Beschreibung = beschreibung };
+            var griff = CreateNamedPipe($@"\\.\pipe\{name}", nurAusgabe | ersteInstanz | asynchron, keineFernzugriffe,
+                1, 256 * 1024, 0, 0, &sicherheit);
+            if (griff.IsInvalid)
+            {
+                var fehler = Marshal.GetLastPInvokeError();
+                griff.Dispose();
+                throw new IOException($"Pipe {name}: {Marshal.GetPInvokeErrorMessage(fehler)}");
+            }
+            return new NamedPipeServerStream(PipeDirection.Out, isAsync: true, isConnected: false, griff);
+        }
     }
 
-    public static async Task<Schnappschuss> HolenAsync(string name, CancellationToken ende)
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct Sicherheitsangaben
+    {
+        public int Laenge;
+        public byte* Beschreibung;
+        public int Vererben;
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateNamedPipeW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static unsafe partial SafePipeHandle CreateNamedPipe(string name, uint zugriff, uint art, uint hoechstens,
+        uint ausgabePuffer, uint eingabePuffer, uint frist, Sicherheitsangaben* sicherheit);
+
+    /// <summary>
+    /// Ein Programm ohne Adminrechte kann eine Pipe gleichen Namens anlegen, aber sie gehört dann nicht
+    /// den Administratoren. So bekommt die KI keine untergeschobenen Werte.
+    /// </summary>
+    private static void HerkunftPruefen(NamedPipeClientStream rohr)
+    {
+        var besitzer = rohr.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        if (besitzer is null || !(besitzer.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || besitzer.IsWellKnown(WellKnownSidType.LocalSystemSid)))
+            throw new NichtBereitException("Another program without administrator rights is posing as the background sensor reader. Its data was rejected. Tell the user.");
+    }
+
+    public static async Task<Schnappschuss> HolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true)
     {
         using var frist = CancellationTokenSource.CreateLinkedTokenSource(ende);
         frist.CancelAfter(Frist);
@@ -73,6 +112,7 @@ internal static class Rohr
         {
             await using var rohr = new NamedPipeClientStream(".", name, PipeDirection.In, PipeOptions.Asynchronous);
             await rohr.ConnectAsync(frist.Token);
+            if (herkunftPruefen) HerkunftPruefen(rohr);
             using var puffer = new MemoryStream();
             await rohr.CopyToAsync(puffer, frist.Token);
             if (puffer.Length == 0)
@@ -88,7 +128,7 @@ internal static class Rohr
         {
             throw new NichtBereitException(
                 "The background sensor reader is not reachable. It is the scheduled task 'HwBridge' and normally starts " +
-                "at logon. The user can start it with: schtasks /run /tn HwBridge . Sensor values are unknown until then. " +
+                "at logon. The user can start it in a terminal with administrator rights: schtasks /run /tn HwBridge . Sensor values are unknown until then. " +
                 $"({e.GetType().Name})");
         }
     }

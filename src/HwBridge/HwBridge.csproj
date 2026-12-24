@@ -11,6 +11,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Kein Nachladen von Code über DOTNET_STARTUP_HOOKS. -->
+    <StartupHookSupport>false</StartupHookSupport>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>HwBridge</RootNamespace>
     <AssemblyName>HwBridge</AssemblyName>

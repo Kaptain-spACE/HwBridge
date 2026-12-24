@@ -24,7 +24,7 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 
 Eine .exe mit zwei Aufgaben:
 
-- `HwBridge.exe hintergrund` läuft mit Adminrechten als geplante Aufgabe „HwBridge“ ab der Anmeldung.
+- `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (Laufwerke und RAM-Riegel alle 10) und schreibt den letzten Stand in eine Named Pipe.
   Nimmt selbst keine Eingaben an.
 - `HwBridge.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
@@ -32,6 +32,16 @@ Eine .exe mit zwei Aufgaben:
 
 Voraussetzungen: Windows 10/11 (64 Bit), .NET-10-Laufzeit, Treiber [PawnIO](https://pawnio.eu).
 Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0).
+
+## Sicherheit
+
+- Kein Netzwerk: keine offenen Ports, keine Verbindungen nach außen. Die Pipe lehnt Fernzugriffe ab.
+- Die Pipe darf nur der bei der Einrichtung angegebene Benutzer lesen, schreiben darf niemand. Der MCP-Teil prüft, dass
+  die Gegenseite den Administratoren gehört.
+- Der Hintergrundteil läuft als Systemkonto, damit Programme des Benutzers ihm nicht über Umgebungsvariablen
+  (`DOTNET_STARTUP_HOOKS`, `CORECLR_PROFILER`, `DOTNET_ROOT`) Code unterschieben können. Der Programmordner ist nur für
+  Admins beschreibbar, und Bibliotheken lädt der Hintergrundteil nur von dort und aus Windows, nie über den Suchpfad.
+- Was die KI abfragt, geht an deren Anbieter. Dazu gehören Programmnamen und Pfade.
 
 ## Bauen, testen, einrichten
 
