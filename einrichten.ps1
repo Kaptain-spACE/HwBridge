@@ -1,17 +1,17 @@
-# Richtet die Hardware-Bruecke ein oder aktualisiert sie. Braucht Adminrechte.
-# Vorher bauen: dotnet publish src\HardwareBruecke -c Release -o dist
+# Richtet HwBridge ein oder aktualisiert es. Braucht Adminrechte.
+# Vorher bauen: dotnet publish src\HwBridge -c Release -o dist
 param(
     [Parameter(Mandatory)] [string] $Benutzer   # Form: RECHNER\Name
 )
 $ErrorActionPreference = 'Stop'
 # Nicht als Vorgabe im param-Block: Dort ist $PSScriptRoot in Windows PowerShell 5.1 leer.
 $Bericht = Join-Path $PSScriptRoot 'dist\einrichten.log'
-$ziel = Join-Path $env:ProgramFiles 'HardwareBruecke'
-$name = 'HardwareBruecke'
+$ziel = Join-Path $env:ProgramFiles 'HwBridge'
+$name = 'HwBridge'
 
 try {
     $quelle = Join-Path $PSScriptRoot 'dist'
-    if (-not (Test-Path "$quelle\HardwareBruecke.exe")) { throw "Nicht gebaut: $quelle" }
+    if (-not (Test-Path "$quelle\HwBridge.exe")) { throw "Nicht gebaut: $quelle" }
 
     if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName $name
@@ -33,14 +33,14 @@ try {
     Get-ChildItem $quelle -Exclude '*.log' | Copy-Item -Destination $ziel -Recurse -Force
 
     # Mit Adminrechten beim Anmelden, ohne Zeitgrenze, auch im Akkubetrieb.
-    $aktion = New-ScheduledTaskAction -Execute "$ziel\HardwareBruecke.exe" -Argument 'hintergrund' -WorkingDirectory $ziel
+    $aktion = New-ScheduledTaskAction -Execute "$ziel\HwBridge.exe" -Argument 'hintergrund' -WorkingDirectory $ziel
     $ausloeser = New-ScheduledTaskTrigger -AtLogOn -User $Benutzer
     $konto = New-ScheduledTaskPrincipal -UserId $Benutzer -LogonType Interactive -RunLevel Highest
     $regeln = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
         -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
     Register-ScheduledTask -TaskName $name -Action $aktion -Trigger $ausloeser -Principal $konto -Settings $regeln `
-        -Description 'Liest Hardware-Sensoren fuer die MCP-Schnittstelle Hardware-Bruecke (nur lesend).' -Force | Out-Null
+        -Description 'Liest Hardware-Sensoren fuer die MCP-Schnittstelle HwBridge (nur lesend).' -Force | Out-Null
     Start-ScheduledTask -TaskName $name
     'OK' | Out-File $Bericht -Encoding utf8
 }

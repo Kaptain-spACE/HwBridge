@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 internal sealed record ProzessStand(int Pid, string Name, long Rechenzeit, long Arbeitsspeicher, long Startzeit);
 

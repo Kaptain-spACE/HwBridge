@@ -1,6 +1,6 @@
-# Hardware-Brücke
+# HwBridge
 
-Arbeitsname. Über diese Schnittstelle (MCP) lesen KI-Programme die Hardware eines Windows-PCs aus:
+Über diese Schnittstelle (MCP) lesen KI-Programme die Hardware eines Windows-PCs aus:
 Sensoren, Komponenten, BIOS, Treiber und laufende Programme. Nur lesend, nur lokal.
 
 **Grundsatz:** Wir stellen nur die Schnittstelle, alles andere macht die KI. Nicht im Programm sind
@@ -24,10 +24,10 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 
 Eine .exe mit zwei Aufgaben:
 
-- `HardwareBruecke.exe hintergrund` läuft mit Adminrechten als geplante Aufgabe „HardwareBruecke“ ab der Anmeldung.
+- `HwBridge.exe hintergrund` läuft mit Adminrechten als geplante Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (Laufwerke und RAM-Riegel alle 10) und schreibt den letzten Stand in eine Named Pipe.
   Nimmt selbst keine Eingaben an.
-- `HardwareBruecke.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
+- `HwBridge.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
 
 Voraussetzungen: Windows 10/11 (64 Bit), .NET-10-Laufzeit, Treiber [PawnIO](https://pawnio.eu).
@@ -36,16 +36,16 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 ## Bauen, testen, einrichten
 
 ```powershell
-dotnet test tests\HardwareBruecke.Tests -c Release
-dotnet publish src\HardwareBruecke -c Release -o dist
+dotnet test tests\HwBridge.Tests -c Release
+dotnet publish src\HwBridge -c Release -o dist
 # in einer PowerShell mit Adminrechten:
 powershell -ExecutionPolicy Bypass -File einrichten.ps1 -Benutzer "$env:COMPUTERNAME\$env:USERNAME"
 # einmalig, ohne Adminrechte:
-claude mcp add --scope user hardware -- "C:\Program Files\HardwareBruecke\HardwareBruecke.exe" mcp
+claude mcp add --scope user hwbridge -- "C:\Program Files\HwBridge\HwBridge.exe" mcp
 ```
 
 Nach einer Aktualisierung offene Claude-Sitzungen neu starten. Entfernen: `entfernen.ps1`.
-Störungen stehen in `C:\Program Files\HardwareBruecke\hintergrund.log`.
+Störungen stehen in `C:\Program Files\HwBridge\hintergrund.log`.
 
 ## Bekannte Eigenheiten (Stand Bibliothek 0.9.6)
 
@@ -54,4 +54,4 @@ Störungen stehen in `C:\Program Files\HardwareBruecke\hintergrund.log`.
   geprüft, am Wert vermerkt). Auf anderen unbekannten Boards ist derselbe Fehler möglich.
 - **Board-Kanäle ohne Namen** („Voltage #2“, „Fan #1“) werden unverändert durchgereicht.
 
-Alle Sonderfälle stehen in `src/HardwareBruecke/Einordnung.cs`.
+Alle Sonderfälle stehen in `src/HwBridge/Einordnung.cs`.

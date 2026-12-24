@@ -1,4 +1,4 @@
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Der Teil mit Adminrechten: liest im Takt und gibt den letzten Stand über die Pipe heraus.</summary>
 internal static class Hintergrund

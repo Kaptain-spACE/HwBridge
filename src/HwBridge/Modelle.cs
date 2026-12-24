@@ -2,7 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Ein Sensor mit aktuellem Wert und Statistik seit Start des Hintergrundteils.</summary>
 internal sealed record Messpunkt(

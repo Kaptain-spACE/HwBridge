@@ -1,7 +1,7 @@
 using LibreHardwareMonitor.Hardware;
 using LibreHardwareMonitor.PawnIo;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Liest die Hardware aus. Nur der Hintergrundteil benutzt diese Klasse.</summary>
 internal sealed class SensorLeser : IDisposable

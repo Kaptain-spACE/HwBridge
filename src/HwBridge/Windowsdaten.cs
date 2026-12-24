@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Management;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 internal sealed record Treiber(
     string Device, string? Class, string? Provider, string? Version, string? Date, int Devices = 1);

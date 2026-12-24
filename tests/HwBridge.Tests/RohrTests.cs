@@ -1,10 +1,10 @@
 using System.IO.Pipes;
 
-namespace HardwareBruecke.Tests;
+namespace HwBridge.Tests;
 
 public abstract class RohrTestBasis
 {
-    protected readonly string _name = "HardwareBruecke.Test." + Guid.NewGuid().ToString("N");
+    protected readonly string _name = "HwBridge.Test." + Guid.NewGuid().ToString("N");
 
     private protected static Schnappschuss Gross() => Proben.Stand(DateTimeOffset.Now,
         [.. Enumerable.Range(0, 3000).Select(i => Proben.Punkt($"/x/{i}", "Gerät mit Ümläuten", $"Sensor {i}", wert: i % 7 == 0 ? null : i))]);

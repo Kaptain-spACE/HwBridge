@@ -3,7 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>
 /// Die interne Verbindung zwischen Hintergrundteil und MCP-Teil: eine Named Pipe.
@@ -12,7 +12,7 @@ namespace HardwareBruecke;
 /// </summary>
 internal static class Rohr
 {
-    public const string Name = "HardwareBruecke.v1";
+    public const string Name = "HwBridge.v1";
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(5);
 
     public static async Task BedienenAsync(string name, Func<Schnappschuss?> quelle, CancellationToken ende)
@@ -87,8 +87,8 @@ internal static class Rohr
             e is IOException or UnauthorizedAccessException or JsonException)
         {
             throw new NichtBereitException(
-                "The background sensor reader is not reachable. It is the scheduled task 'HardwareBruecke' and normally starts " +
-                "at logon. The user can start it with: schtasks /run /tn HardwareBruecke . Sensor values are unknown until then. " +
+                "The background sensor reader is not reachable. It is the scheduled task 'HwBridge' and normally starts " +
+                "at logon. The user can start it with: schtasks /run /tn HwBridge . Sensor values are unknown until then. " +
                 $"({e.GetType().Name})");
         }
     }

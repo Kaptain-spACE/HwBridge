@@ -1,4 +1,4 @@
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Minimum, Maximum und Mittel eines Sensors; fehlende Werte zählen nicht mit.</summary>
 internal sealed class Statistik

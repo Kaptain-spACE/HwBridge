@@ -1,4 +1,4 @@
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Filtern und Zusammenfassen von Messpunkten; reine Funktionen ohne Zugriff auf Hardware.</summary>
 internal static class Auswahl

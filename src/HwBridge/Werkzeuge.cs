@@ -2,7 +2,7 @@ using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>Die Abfragen, die eine KI über MCP stellen kann. Alle nur lesend, keine bewertet etwas.</summary>
 [McpServerToolType]

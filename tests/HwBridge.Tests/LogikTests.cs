@@ -1,6 +1,6 @@
 using LibreHardwareMonitor.Hardware;
 
-namespace HardwareBruecke.Tests;
+namespace HwBridge.Tests;
 
 public class EinordnungTests
 {

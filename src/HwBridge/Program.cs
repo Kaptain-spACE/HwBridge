@@ -1,4 +1,4 @@
-using HardwareBruecke;
+using HwBridge;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -17,7 +17,7 @@ switch (args)
         bau.Services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new() { Name = "hardware-bruecke", Title = "Hardware-Brücke", Version = "0.1.0" };
+                o.ServerInfo = new() { Name = "hwbridge", Title = "HwBridge", Version = "0.1.0" };
                 o.ServerInstructions = Werkzeuge.Anleitung;
             })
             .WithStdioServerTransport()
@@ -26,6 +26,6 @@ switch (args)
         return 0;
 
     default:
-        Console.Error.WriteLine("Aufruf: HardwareBruecke.exe mcp | hintergrund");
+        Console.Error.WriteLine("Aufruf: HwBridge.exe mcp | hintergrund");
         return 2;
 }

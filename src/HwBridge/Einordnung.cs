@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using LibreHardwareMonitor.Hardware;
 
-namespace HardwareBruecke;
+namespace HwBridge;
 
 /// <summary>
 /// Übersetzt die Sensoren der Bibliothek in Typ, Einheit und Wert.

@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <RootNamespace>HardwareBruecke.Tests</RootNamespace>
+    <RootNamespace>HwBridge.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\HardwareBruecke\HardwareBruecke.csproj" />
+    <ProjectReference Include="..\..\src\HwBridge\HwBridge.csproj" />
   </ItemGroup>
 
 </Project>

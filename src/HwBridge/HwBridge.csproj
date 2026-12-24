@@ -12,8 +12,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <RootNamespace>HardwareBruecke</RootNamespace>
-    <AssemblyName>HardwareBruecke</AssemblyName>
+    <RootNamespace>HwBridge</RootNamespace>
+    <AssemblyName>HwBridge</AssemblyName>
     <Version>0.1.0</Version>
   </PropertyGroup>
 
@@ -21,7 +21,7 @@
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.*" />
     <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
-    <InternalsVisibleTo Include="HardwareBruecke.Tests" />
+    <InternalsVisibleTo Include="HwBridge.Tests" />
   </ItemGroup>
 
 </Project>
