@@ -84,6 +84,7 @@ internal static partial class Ablage
         // Mit Kennung am Anfang, sonst liest Excel "°C" falsch.
         if (datei.Length == 0) datei.Write([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(kopf + "\r\n")]);
         datei.Write(Encoding.UTF8.GetBytes(text));
+        datei.Flush(flushToDisk: true); // sonst fehlte es nach einem Stromausfall
     }
 
     /// <summary>Strichpunkt und Dezimalkomma, damit ein deutsches Excel die Datei per Doppelklick richtig öffnet.</summary>

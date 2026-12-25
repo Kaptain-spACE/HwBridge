@@ -24,8 +24,9 @@ internal static unsafe partial class Symbol
     private static int _fragtGerade, _statusOffen, _schaltetGerade;
     private static volatile bool _beendet;
 
-    // Verlauf ablegen: einmal je Stunde, nach einem Fehler oder ohne neue Minuten früher noch einmal.
-    private static readonly TimeSpan AblegenAlle = TimeSpan.FromHours(1), BaldWieder = TimeSpan.FromMinutes(5);
+    // So viel Verlauf geht höchstens verloren, wenn der PC ausgeht. Auf die Nachricht beim Herunterfahren ist kein Verlass:
+    // Am 25.12.2026 fehlten nach „shutdown.exe“ die Minuten seit dem letzten Ablegen.
+    private static readonly TimeSpan AblegenAlle = TimeSpan.FromMinutes(5);
     private static readonly Lock AblageSchloss = new();
     private static long _naechsteAblage;
     private static int _legtGeradeAb;
@@ -176,7 +177,7 @@ internal static unsafe partial class Symbol
         AppendMenu(menue, 0, StatusAnzeigen, "Status anzeigen");
         AppendMenu(menue, 0, NeuStarten, "Neu starten");
         AppendMenu(menue, 0x800, 0, null);
-        AppendMenu(menue, Ablage.Eingeschaltet ? 0x8u : 0, Ablegen, "Verlauf stündlich speichern"); // mit Häkchen
+        AppendMenu(menue, Ablage.Eingeschaltet ? 0x8u : 0, Ablegen, "Verlauf auf SSD speichern"); // mit Häkchen
         AppendMenu(menue, Directory.Exists(Ablage.Ordner) ? 0 : 0x1u, OrdnerOeffnen, "Gespeicherte Verläufe öffnen"); // sonst grau
         AppendMenu(menue, 0x800, 0, null);
         AppendMenu(menue, 0, Ausblenden, "Symbol ausblenden");
@@ -214,14 +215,14 @@ internal static unsafe partial class Symbol
         var an = !Ablage.Eingeschaltet;
         Ablage.Eingeschaltet = an;
         if (!an) return;
-        // Sofort zeigen, dass es klappt, statt erst in einer Stunde.
+        // Sofort zeigen, dass es klappt, statt erst in einigen Minuten.
         Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)AblegenAlle.TotalMilliseconds);
         new Thread(() =>
         {
             var fehler = JetztAblegen();
             Meldung(fehler is null
-                ? $"Der Verlauf wird ab jetzt jede Stunde gespeichert, eine Datei je Tag:\n{Ablage.Ordner}\n\nBehalten werden die letzten {Ablage.TageBehalten} Tage mit Aufzeichnung, Älteres wird gelöscht."
-                : $"Das Speichern ist eingeschaltet, hat aber gerade nicht geklappt:\n{fehler}\n\nHwBridge versucht es alle {BaldWieder.TotalMinutes:0} Minuten erneut.",
+                ? $"Der Verlauf wird ab jetzt alle {AblegenAlle.TotalMinutes:0} Minuten gespeichert, eine Datei je Tag:\n{Ablage.Ordner}\n\nBehalten werden die letzten {Ablage.TageBehalten} Tage mit Aufzeichnung, Älteres wird gelöscht."
+                : $"Das Speichern ist eingeschaltet, hat aber gerade nicht geklappt:\n{fehler}\n\nHwBridge versucht es alle {AblegenAlle.TotalMinutes:0} Minuten erneut.",
                 fehler is null ? 0x40u : 0x30u);
         }) { IsBackground = true }.Start();
     }
@@ -237,7 +238,7 @@ internal static unsafe partial class Symbol
         });
     }
 
-    /// <summary>Beim Beenden: sonst fehlten die Minuten seit der letzten vollen Stunde.</summary>
+    /// <summary>Beim Beenden: sonst fehlten die Minuten seit dem letzten Ablegen.</summary>
     private static void LetzteAblage()
     {
         // Windows wartet beim Herunterfahren nur etwa fünf Sekunden.
@@ -261,7 +262,7 @@ internal static unsafe partial class Symbol
             // Kurz nach dem Start ist noch keine Minute voll. Dann nicht „gespeichert“ melden und bald wiederkommen.
             if (fehler is not null) _ablageStand = $"{DateTime.Now:HH:mm} Uhr fehlgeschlagen: {fehler}";
             else if (minuten > 0) _ablageStand = $"zuletzt {DateTime.Now:HH:mm} Uhr";
-            Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)(minuten > 0 ? AblegenAlle : BaldWieder).TotalMilliseconds);
+            Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)AblegenAlle.TotalMilliseconds);
             return fehler;
         }
     }
@@ -273,7 +274,7 @@ internal static unsafe partial class Symbol
         new Thread(() =>
         {
             var ablage = Ablage.Eingeschaltet ? $"an, {Volatile.Read(ref _ablageStand)}" : "aus";
-            Meldung($"{Volatile.Read(ref _lage).Bericht}\n\nVerlauf stündlich speichern: {ablage}", 0x40);
+            Meldung($"{Volatile.Read(ref _lage).Bericht}\n\nVerlauf auf SSD speichern: {ablage}", 0x40);
             Volatile.Write(ref _statusOffen, 0);
         }) { IsBackground = true }.Start();
     }

@@ -35,7 +35,7 @@ Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Pr
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
 - `HwBridge.exe symbol` zeigt neben der Uhr einen Chip: grün mit frischen Werten, sonst grau. Läuft ohne Adminrechte in der
   geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Verlauf
-  stündlich speichern, Gespeicherte Verläufe öffnen, Symbol ausblenden (gemessen wird weiter), Beenden (stoppt auch die Messung, mit Admin-Abfrage). Beides gilt
+  auf SSD speichern, Gespeicherte Verläufe öffnen, Symbol ausblenden (gemessen wird weiter), Beenden (stoppt auch die Messung, mit Admin-Abfrage). Beides gilt
   bis zur nächsten Anmeldung; früher geht es über das Startmenü, „HwBridge starten“ (`HwBridge.exe starten`). Gezeichnet mit
   `werkzeug/symbol-zeichnen.py`. Windows 11 versteckt neue Symbole: einblenden unter Einstellungen → Personalisierung →
   Taskleiste → Weitere Taskleistensymbole.
@@ -48,11 +48,12 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 
 - **Im Arbeitsspeicher, immer an:** die letzte Stunde mit jeder Messung, dazu 24 Stunden Laufzeit je Minute mit Minimum, Mittel
   und Maximum. Bei 270 Sensoren sind das rund 7 MB. Nach einem Neustart von Windows oder HwBridge beginnt er neu.
-- **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf stündlich speichern“. Das Symbol hängt dann jede
-  Stunde, beim Abmelden, Herunterfahren sowie beim Neustarten und Beenden über das Menü die neuen Minuten an eine CSV-Datei je Tag unter
-  `%LOCALAPPDATA%\HwBridge\Verlauf` an (Strichpunkt und Dezimalkomma, für ein deutsches Excel). Ändern sich die Sensoren, beginnt
-  eine weitere Datei (`…-2.csv`). Es behält die letzten 30 Tage mit Aufzeichnung und löscht ältere Dateien. Nach einem Absturz fehlt höchstens die Zeit seit dem letzten
-  Speichern. Ohne das Symbol wird nicht gespeichert.
+- **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf auf SSD speichern“. Das Symbol hängt dann alle
+  5 Minuten die neuen Minuten an eine CSV-Datei je Tag unter `%LOCALAPPDATA%\HwBridge\Verlauf` an, außerdem beim Neustarten und
+  Beenden über das Menü und, wenn Windows ihm Bescheid gibt, beim Abmelden und Herunterfahren. Geht der PC ohne Vorwarnung aus,
+  fehlen rund 5 Minuten. Bei 270 Sensoren sind es gut 4 MB am Tag.
+  Die Dateien haben Strichpunkt und Dezimalkomma, für ein deutsches Excel. Ändern sich die Sensoren, beginnt eine weitere Datei
+  (`…-2.csv`). Behalten werden die letzten 30 Tage mit Aufzeichnung. Ohne das Symbol wird nicht gespeichert.
 - Das Symbol schreibt die Dateien mit den Rechten des Benutzers; der Teil mit Systemrechten schreibt nicht ins Benutzerprofil.
 - Beim Entfernen von HwBridge bleiben die Dateien liegen.
 
