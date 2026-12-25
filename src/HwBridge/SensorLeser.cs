@@ -151,8 +151,8 @@ internal sealed partial class SensorLeser : IDisposable
     }
 
     /// <summary>
-    /// Die Bibliothek rechnet die Aktivität aus dem Abstand zur vorigen Abfrage. Bei der ersten fehlt die vorige,
-    /// und Standby zählt sie als Arbeitszeit: Beides ergibt fälschlich bis zu 100 %.
+    /// Die Bibliothek rechnet Aktivität und Datenrate aus dem Abstand zur vorigen Abfrage. Bei der ersten fehlt die
+    /// vorige, und Standby zählt sie mit: Die Aktivität kommt dann fälschlich auf bis zu 100 %, die Rate fast auf null.
     /// </summary>
     internal void AktivitaetPruefen(string id)
     {
@@ -200,7 +200,7 @@ internal sealed partial class SensorLeser : IDisposable
         foreach (var (s, rohname, typ, einheit, (wert0, hinweis0, _)) in sensoren)
         {
             var (wert, hinweis) = ruht ? (null, GrafikRuht) : (wert0, hinweis0);
-            if (aktivitaetFalsch && typ == "load" && rohname.EndsWith(" Activity", StringComparison.Ordinal)) wert = null;
+            if (aktivitaetFalsch && (typ == "throughput" || (typ == "load" && rohname.EndsWith(" Activity", StringComparison.Ordinal)))) wert = null;
 
             var name = namen[s];
             // Die Bibliothek vergibt Kennungen doppelt ("GPU Bus" und "GPU Memory"); erst mit dem Namen sind sie eindeutig.

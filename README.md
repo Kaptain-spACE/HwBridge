@@ -26,7 +26,7 @@ Seriennummern und Startbefehle werden nicht ausgegeben. Programmpfade können de
 
 ## Aufbau
 
-Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Program.cs`):
+Eine .exe mit drei Aufgaben (sechs weitere Aufrufe nutzt nur das Setup, siehe `Program.cs`):
 
 - `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (RAM-Riegel alle 10, Laufwerke jede Minute) und schreibt den letzten Stand in eine Named Pipe.
@@ -48,12 +48,14 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 
 - **Im Arbeitsspeicher, immer an:** die letzte Stunde mit jeder Messung, dazu 24 Stunden Laufzeit je Minute mit Minimum, Mittel
   und Maximum. Bei 270 Sensoren sind das rund 7 MB. Nach einem Neustart von Windows oder HwBridge beginnt er neu.
+  Nach dem Herunterfahren mit Schnellstart (bei Windows üblich) läuft er weiter, ebenso Minimum, Maximum und Mittel „seit Start“.
 - **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf auf SSD speichern“. Das Symbol hängt dann alle
   5 Minuten die neuen Minuten an eine CSV-Datei je Tag unter `%LOCALAPPDATA%\HwBridge\Verlauf` an, außerdem beim Neustarten und
   Beenden über das Menü und, wenn Windows ihm Bescheid gibt, beim Abmelden und Herunterfahren. Geht der PC ohne Vorwarnung aus,
-  fehlen rund 5 Minuten. Bei 270 Sensoren sind es gut 4 MB am Tag.
+  fehlen höchstens rund 5 Minuten. Bei 270 Sensoren sind es rund 5 MB am Tag.
   Die Dateien haben Strichpunkt und Dezimalkomma, für ein deutsches Excel. Ändern sich die Sensoren, beginnt eine weitere Datei
-  (`…-2.csv`). Behalten werden die letzten 30 Tage mit Aufzeichnung. Ohne das Symbol wird nicht gespeichert.
+  (`…-2.csv`). Behalten werden die letzten 30 Tage mit Aufzeichnung.
+  In Excel nur ansehen: Speichert Excel die Datei von heute, ändert es das Datumsformat, und Minuten können danach doppelt vorkommen. Ohne das Symbol wird nicht gespeichert.
 - Das Symbol schreibt die Dateien mit den Rechten des Benutzers; der Teil mit Systemrechten schreibt nicht ins Benutzerprofil.
 - Beim Entfernen von HwBridge bleiben die Dateien liegen.
 
@@ -122,8 +124,8 @@ Die Versionsnummer steht nur in `src/HwBridge/HwBridge.csproj`, Adresse und Prü
   weggelassen.
 - **Doppelte Kennungen:** Die Bibliothek gibt „GPU Bus“ und „GPU Memory“ dieselbe. HwBridge nimmt den Namen dazu.
 - **Mehrfache Namen** („D3D Copy“, zwei gleiche Laufwerke) werden durchnummeriert.
-- **Laufwerksaktivität** ist nach dem Start und nach Standby eine Abfrage lang „unavailable“, weil die Bibliothek dann bis zu
-  100 % meldet.
+- **Laufwerksaktivität und Datenrate** sind nach dem Start und nach Standby eine Abfrage lang „unavailable“: Die Bibliothek
+  rechnet die Standbyzeit mit und meldet dann bis zu 100 % Aktivität und eine viel zu niedrige Rate.
 - **RAM-Timings** kommen nur auf Nachfrage; `read_sensors` nennt, dass sie fehlen.
 - **Treiberdatum:** Windows (WMI) vertauscht Tag und Monat, wenn der Tag höchstens 12 ist (gesehen auf deutschem Windows).
   HwBridge liest es aus der Registry.

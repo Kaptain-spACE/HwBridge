@@ -16,7 +16,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>HwBridge</RootNamespace>
     <AssemblyName>HwBridge</AssemblyName>
-    <Version>0.6.3</Version>
+    <Version>0.6.4</Version>
+    <!-- Gebaut wird vor dem Commit, weil die Prüfsumme des Setups in die Homepage gehört. Die Kennung nannte sonst den Commit davor. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Sonst stünde der Pfad des Bau-PCs samt Benutzername im Programm. -->
     <PathMap>$(MSBuildProjectDirectory)=HwBridge</PathMap>
     <ApplicationIcon>Symbole\laeuft.ico</ApplicationIcon>

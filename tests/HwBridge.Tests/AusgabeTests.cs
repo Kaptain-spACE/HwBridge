@@ -126,14 +126,15 @@ public class SammelnTests
     }
 
     [Fact]
-    public void Erste_Laufwerksaktivitaet_zaehlt_nicht()
+    public void Erste_Laufwerksaktivitaet_und_Rate_zaehlen_nicht()
     {
         using var leser = new SensorLeser(TimeSpan.FromSeconds(2), oeffnen: false);
-        var h = Geraet(HardwareType.Storage, Sensor("Total Activity", SensorType.Load, 53, 100), Sensor("Used Space", SensorType.Load, 0, 57));
+        var h = Geraet(HardwareType.Storage, Sensor("Total Activity", SensorType.Load, 53, 100), Sensor("Used Space", SensorType.Load, 0, 57),
+            Sensor("Read Rate", SensorType.Throughput, 54, 5000), Sensor("Data Read", SensorType.Data, 20, 60133));
         leser.AktivitaetPruefen(h.Identifier.ToString());
-        Assert.Equal([null, 57], Sammeln(leser, h).Select(x => x.Value));
+        Assert.Equal([null, 57, null, 60133], Sammeln(leser, h).Select(x => x.Value));
         leser.AktivitaetPruefen(h.Identifier.ToString());
-        Assert.Equal([100, 57], Sammeln(leser, h).Select(x => x.Value));
+        Assert.Equal([100, 57, 5000, 60133], Sammeln(leser, h).Select(x => x.Value));
     }
 
     [Theory]
