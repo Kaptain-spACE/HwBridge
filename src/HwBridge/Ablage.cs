@@ -11,11 +11,22 @@ namespace HwBridge;
 /// </summary>
 internal static partial class Ablage
 {
+    /// <summary>Tage mit Aufzeichnung, nicht Kalendertage: So löscht eine falsch gestellte Uhr nicht alles.</summary>
     public const int TageBehalten = 30;
     private const string Schluessel = @"Software\HwBridge", Schalter = "VerlaufSpeichern";
 
     public static readonly string Ordner = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HwBridge", "Verlauf");
+
+    /// <summary>Die häufigen Fälle auf Deutsch; .NET meldet sie auf Englisch.</summary>
+    public static string Fehlertext(Exception e) => (e, e.HResult & 0xFFFF) switch
+    {
+        (NichtBereitException n, _) => Lage.Aus(n.Grund).Kurztext,
+        (IOException, 32 or 33) => "Die Datei ist in einem anderen Programm geöffnet, zum Beispiel in Excel.",
+        (IOException, 39 or 112) => "Auf dem Laufwerk ist kein Platz mehr.",
+        (UnauthorizedAccessException, _) => "Windows lässt das Schreiben in den Ordner nicht zu.",
+        _ => e.Message,
+    };
 
     public static bool Eingeschaltet
     {
@@ -53,7 +64,8 @@ internal static partial class Ablage
             Anhaengen(ordner, tag.Key, kopf, text.ToString());
         }
 
-        foreach (var d in bisher.Where(d => d.Tag < heute.AddDays(-TageBehalten))) File.Delete(d.Pfad);
+        foreach (var alt in Dateien(ordner).GroupBy(d => d.Tag).OrderByDescending(g => g.Key).Skip(TageBehalten).SelectMany(g => g))
+            File.Delete(alt.Pfad);
         return neu.Count;
     }
 

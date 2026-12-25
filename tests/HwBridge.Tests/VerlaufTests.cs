@@ -170,6 +170,69 @@ public class VerlaufTests
     }
 
     [Fact]
+    public void Die_letzte_Stunde_kommt_auch_bei_vollem_Speicher_aus_den_einzelnen_Messungen()
+    {
+        // 1800 Messungen reichen von jetzt aus knapp keine 60 Minuten zurück.
+        var a = Fragen(Gefuellt(30 * 60 * 3).Auszug()!, Start.AddHours(3).AddSeconds(-1), minuten: 60, punkte: 1440);
+        Assert.Equal("every reading", a.GetProperty("source").GetString());
+        Assert.InRange(a.GetProperty("times").GetArrayLength(), 850, 1440);
+    }
+
+    [Fact]
+    public void Eine_einzelne_Minute_am_Rand_der_letzten_Stunde_ist_nicht_leer()
+    {
+        var a = Fragen(Gefuellt(30 * 60 * 3).Auszug()!, Start.AddHours(3), minuten: 1, endeVor: 60);
+        Assert.StartsWith("minimum", a.GetProperty("source").GetString());
+        Assert.NotNull(Zahlen(a, "avg")[0]);
+    }
+
+    [Fact]
+    public void Stehengebliebene_Messung_wird_genannt()
+    {
+        var a = Gefuellt(30).Auszug()!;
+        Assert.False(Fragen(a, Start.AddSeconds(60)).TryGetProperty("stale", out _));
+        Assert.True(Fragen(a, Start.AddMinutes(5)).GetProperty("stale").GetBoolean());
+    }
+
+    [Fact]
+    public void Der_Beginn_ist_die_erste_Messung_nicht_die_angebrochene_Minute()
+    {
+        var a = Fragen(Gefuellt(10, ab: Start.AddSeconds(33)).Auszug()!, Start.AddSeconds(52));
+        Assert.Equal(Start.AddSeconds(33), a.GetProperty("recorded_since").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public void Eine_leicht_zurueckgestellte_Uhr_ergibt_keine_doppelte_Minute()
+    {
+        var v = new Verlauf();
+        foreach (var s in new[] { 58, 61, 59, 62, 121 }) v.Aufnehmen(Proben.Stand(Start.AddSeconds(s), Proben.Punkt("a", wert: s)));
+        var a = v.Auszug()!;
+        Assert.Equal(new[] { 0, 1, 2 }.Select(m => Start.AddMinutes(m).ToUnixTimeMilliseconds()), a.Minuten);
+        Assert.Equal([58f, 59f, 121f], a.Werte[0].Min);
+    }
+
+    [Fact]
+    public void Nach_weit_zurueckgestellter_Uhr_bleibt_die_Zeitachse_geordnet_und_kurz()
+    {
+        var v = Gefuellt(300);
+        Gefuellt(300, ab: Start.AddMinutes(-20), weiter: v);
+        var a = Fragen(v.Auszug()!, Start.AddMinutes(10), minuten: 60, punkte: 20);
+        var zeiten = a.GetProperty("times").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.InRange(zeiten.Count, 2, 20);
+        Assert.Equal(Start.AddMinutes(-20), a.GetProperty("from").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public void Umbenanntes_Geraet_und_Hinweise_kommen_im_Verlauf_an()
+    {
+        var v = new Verlauf();
+        v.Aufnehmen(Proben.Stand(Start, Proben.Punkt("a", "SSD") with { Note = "Hinweis" }));
+        Assert.Equal("Hinweis", Fragen(v.Auszug()!, Start.AddSeconds(1)).GetProperty("sensors")[0].GetProperty("note").GetString());
+        v.Aufnehmen(Proben.Stand(Start.AddSeconds(2), Proben.Punkt("a", "SSD #1"))); // eine zweite gleiche ist dazugekommen
+        Assert.Equal(["SSD #1"], v.Auszug()!.Sensoren.Select(s => s.Hardware));
+    }
+
+    [Fact]
     public void Ein_voller_Tag_bleibt_so_klein_wie_versprochen()
     {
         var v = new Verlauf();
@@ -281,13 +344,40 @@ public sealed class AblageTests : IDisposable
     }
 
     [Fact]
-    public void Nur_eigene_alte_Dateien_werden_geloescht()
+    public void Behalten_werden_30_Tage_mit_Aufzeichnung_und_alles_Fremde()
     {
         Directory.CreateDirectory(_ordner);
-        foreach (var n in new[] { "HwBridge-2026-11-24.csv", "HwBridge-2026-11-25.csv", "HwBridge-2020-01-01-Notizen.csv", "Steuer.csv" })
+        for (var i = 1; i <= 31; i++) File.WriteAllText(Path.Combine(_ordner, $"HwBridge-{Mittag.AddDays(-i):yyyy-MM-dd}.csv"), "x\n");
+        foreach (var n in new[] { "HwBridge-2026-12-24-2.csv", "HwBridge-2020-01-01-Notizen.csv", "Steuer.csv" })
             File.WriteAllText(Path.Combine(_ordner, n), "x\n");
-        Ablage.Speichern(Minuten(new Verlauf(), Mittag, 1).Auszug()!, _ordner, Mittag);
-        Assert.Equal(["HwBridge-2020-01-01-Notizen.csv", "HwBridge-2026-11-25.csv", "Steuer.csv"], Dateien());
+        Ablage.Speichern(Minuten(new Verlauf(), Mittag, 2).Auszug()!, _ordner, Mittag.AddMinutes(1));
+        var da = Dateien();
+        Assert.Equal(30 + 1 + 2, da.Length); // 30 Tage, die zweite Datei vom 24., zwei fremde
+        Assert.Contains("HwBridge-2026-11-26.csv", da);
+        Assert.DoesNotContain("HwBridge-2026-11-25.csv", da);
+    }
+
+    [Fact]
+    public void Eine_falsch_gestellte_Uhr_loescht_nicht_alles()
+    {
+        for (var tag = 0; tag < 3; tag++)
+            Ablage.Speichern(Minuten(new Verlauf(), Mittag.AddDays(tag), 2).Auszug()!, _ordner, Mittag.AddDays(tag).AddMinutes(1));
+        Ablage.Speichern(Minuten(new Verlauf(), Mittag.AddYears(10), 2).Auszug()!, _ordner, Mittag.AddYears(10).AddMinutes(1));
+        Assert.Equal(4, Dateien().Length);
+    }
+
+    [Fact]
+    public void Eine_gesperrte_Datei_meldet_sich_auf_Deutsch_und_verliert_nichts()
+    {
+        var v = Minuten(new Verlauf(), Mittag, 3);
+        Ablage.Speichern(v.Auszug()!, _ordner, Mittag.AddMinutes(2));
+        Minuten(v, Mittag.AddMinutes(3), 2);
+        using (new FileStream(Path.Combine(_ordner, "HwBridge-2026-12-25.csv"), FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        {
+            var e = Assert.ThrowsAny<IOException>(() => Ablage.Speichern(v.Auszug()!, _ordner, Mittag.AddMinutes(4)));
+            Assert.Contains("anderen Programm geöffnet", Ablage.Fehlertext(e));
+        }
+        Assert.Equal(2, Ablage.Speichern(v.Auszug()!, _ordner, Mittag.AddMinutes(4)));
     }
 
     [Fact]

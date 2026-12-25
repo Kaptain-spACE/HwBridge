@@ -11,7 +11,7 @@ internal sealed class Verlauf(int feinPlaetze = 1800, int minutenPlaetze = 1440)
 {
     private sealed class Reihe(Messpunkt sensor, int fein, int minuten)
     {
-        public readonly Messpunkt Sensor = sensor;
+        public Messpunkt Sensor = sensor;
         public readonly float[] Fein = Leer(fein), Min = Leer(minuten), Mittel = Leer(minuten), Max = Leer(minuten);
         public Statistik Offen = new();
         public long ZuletztInMinute;
@@ -37,7 +37,12 @@ internal sealed class Verlauf(int feinPlaetze = 1800, int minutenPlaetze = 1440)
         {
             var zeit = s.Time.ToUnixTimeMilliseconds();
             var minute = zeit - zeit % Aufzeichnung.Minute;
-            if (_offeneMinute is { } offen && offen != minute) MinuteAbschliessen(offen);
+            // Der Zeitabgleich stellt die Uhr manchmal kurz zurück: Dann gehört die Messung noch zur offenen Minute.
+            if (_offeneMinute is { } offen && offen != minute)
+            {
+                if (offen - minute == Aufzeichnung.Minute) minute = offen;
+                else MinuteAbschliessen(offen);
+            }
             _offeneMinute = minute;
 
             var platz = (int)(_feinAnzahl++ % feinPlaetze);
@@ -49,16 +54,20 @@ internal sealed class Verlauf(int feinPlaetze = 1800, int minutenPlaetze = 1440)
                 if (Einordnung.IstFest(p.Type)) continue;
                 if (!_nachId.TryGetValue(p.Id, out var r))
                 {
-                    r = new Reihe(p with { Value = null, Min = null, Max = null, Avg = null, Note = null }, feinPlaetze, minutenPlaetze);
+                    r = new Reihe(Angaben(p), feinPlaetze, minutenPlaetze);
                     _nachId[p.Id] = r;
                     _reihen.Add(r);
                 }
+                // Kommt ein zweites gleiches Gerät dazu, heißt das erste ab dann „… #1“.
+                else if ((r.Sensor.Hardware, r.Sensor.Name, r.Sensor.Note) != (p.Hardware, p.Name, p.Note)) r.Sensor = Angaben(p);
                 r.ZuletztInMinute = _minutenAnzahl;
                 r.Fein[platz] = AlsFloat(p.Value);
                 r.Offen.Aufnehmen(p.Value);
             }
         }
     }
+
+    private static Messpunkt Angaben(Messpunkt p) => p with { Value = null, Min = null, Max = null, Avg = null };
 
     private void MinuteAbschliessen(long minute)
     {
@@ -116,13 +125,18 @@ internal sealed record Aufzeichnung(long[] Fein, long[] Minuten, IReadOnlyList<M
     public byte[] AlsBytes()
     {
         var kopf = JsonSerializer.SerializeToUtf8Bytes(new Kopf(Schema, Fein, Minuten, Sensoren), Json.Optionen);
-        using var ziel = new MemoryStream(4 + kopf.Length + Sensoren.Count * (Fein.Length + 3 * Minuten.Length) * sizeof(float));
-        ziel.Write(BitConverter.GetBytes(kopf.Length));
-        ziel.Write(kopf);
+        var daten = new byte[4 + kopf.Length + Sensoren.Count * (Fein.Length + 3 * Minuten.Length) * sizeof(float)];
+        BitConverter.TryWriteBytes(daten, kopf.Length);
+        kopf.CopyTo(daten, 4);
+        var rest = daten.AsSpan(4 + kopf.Length);
         foreach (var w in Werte)
             foreach (var teil in new[] { w.Fein, w.Min, w.Mittel, w.Max })
-                ziel.Write(MemoryMarshal.AsBytes<float>(teil));
-        return ziel.ToArray();
+            {
+                var bytes = MemoryMarshal.AsBytes<float>(teil);
+                bytes.CopyTo(rest);
+                rest = rest[bytes.Length..];
+            }
+        return daten;
     }
 
     public static Aufzeichnung Aus(byte[] daten)
@@ -157,6 +171,9 @@ internal static class Rueckblick
     /// <summary>So viele Zeitpunkte über alle Sensoren zusammen, damit die Antwort lesbar bleibt.</summary>
     private const int PunkteGesamt = 1500;
 
+    /// <summary>Kommt so lange nichts Neues, steht der Hintergrundteil, und der Verlauf endet in der Vergangenheit.</summary>
+    private const long VeraltetNach = 15_000;
+
     public static object Antwort(
         Aufzeichnung a, string? hardware, string? name, string[]? typen, int minuten, int endeVorMinuten, int punkte, DateTimeOffset jetzt)
     {
@@ -172,18 +189,22 @@ internal static class Rueckblick
         var ende = jetzt.ToUnixTimeMilliseconds() - Math.Max(0, endeVorMinuten) * Aufzeichnung.Minute;
         var anfang = ende - minuten * Aufzeichnung.Minute;
 
-        // Jede einzelne Messung, wenn sie den Zeitraum abdecken oder es ohnehin nichts Älteres gibt.
-        var fein = a.Fein[0] <= anfang || a.Minuten[0] >= a.Fein[0] - Aufzeichnung.Minute;
+        // Jede einzelne Messung, wenn sie den Zeitraum abdecken oder es ohnehin nichts Älteres gibt. Ein Sechzigstel Spielraum,
+        // weil „die letzten 60 Minuten“ sonst immer um Sekunden an der ältesten Messung vorbeigingen.
+        var nichtsAelteres = a.Minuten[0] > a.Fein[0] - Aufzeichnung.Minute;
+        var fein = nichtsAelteres || a.Fein[0] <= anfang + minuten * Aufzeichnung.Minute / 60;
+        var beginn = nichtsAelteres ? a.Fein[0] : a.Minuten[0];
         var zeiten = fein ? a.Fein : a.Minuten;
         if (!fein) anfang -= anfang % Aufzeichnung.Minute;
-        var stellen = Enumerable.Range(0, zeiten.Length).Where(i => zeiten[i] >= anfang && zeiten[i] <= ende).ToList();
+        var stellen = Enumerable.Range(0, zeiten.Length).Where(i => zeiten[i] >= anfang && zeiten[i] <= ende)
+            .OrderBy(i => zeiten[i]).ToList(); // nach einer zurückgestellten Uhr liegen sie nicht der Reihe nach
         if (stellen.Count == 0)
-            throw new ArgumentException($"Nothing was recorded in this period. The history starts at {Ortszeit(a.Minuten[0]):yyyy-MM-dd HH:mm zzz} and ends now.");
+            throw new ArgumentException($"Nothing was recorded in this period. The history starts at {Ortszeit(beginn):yyyy-MM-dd HH:mm zzz} and ends now.");
 
         // Reichen die Punkte, bleibt jede Messung für sich; sonst fasst ein Schritt mehrere zusammen.
         var einzeln = stellen.Count <= punkte;
         var erste = zeiten[stellen[0]];
-        var takt = fein ? 1000 : Aufzeichnung.Minute;
+        var takt = fein ? 2000 : Aufzeichnung.Minute; // so oft kommt ein Wert; krumme Schritte fassten mal mehr, mal weniger zusammen
         var schritt = Math.Max(takt, (long)Math.Ceiling((zeiten[stellen[^1]] - erste + 1) / (double)punkte / takt) * takt);
         var gruppen = einzeln ? stellen.Select(i => new List<int> { i }).ToList()
             : stellen.GroupBy(i => (zeiten[i] - erste) / schritt).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
@@ -193,7 +214,8 @@ internal static class Rueckblick
         {
             from = Ortszeit(erste),
             to = Ortszeit(zeiten[stellen[^1]]),
-            recorded_since = Ortszeit(a.Minuten[0]),
+            recorded_since = Ortszeit(beginn),
+            stale = jetzt.ToUnixTimeMilliseconds() - a.Fein[^1] > VeraltetNach ? true : (bool?)null,
             source = fein ? "every reading" : "minimum, average and maximum per minute",
             step_seconds = einzeln ? (fein ? null : 60) : (long?)schritt / 1000,
             gaps = Luecken(stellen.Select(i => zeiten[i]).ToList(), fein ? 15_000 : Aufzeichnung.Minute),
@@ -211,6 +233,7 @@ internal static class Rueckblick
                     name = p.Name,
                     type = p.Type,
                     unit = p.Unit.Length > 0 ? p.Unit : null,
+                    note = p.Note,
                     lowest = tief is { } t ? Zahl(min[t]) : null,
                     lowest_at = tief is { } t2 ? Ortszeit(zeiten[t2]) : (DateTimeOffset?)null,
                     highest = hoch is { } h ? Zahl(max[h]) : null,

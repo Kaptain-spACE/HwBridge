@@ -16,7 +16,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>HwBridge</RootNamespace>
     <AssemblyName>HwBridge</AssemblyName>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <!-- Sonst stünde der Pfad des Bau-PCs samt Benutzername im Programm. -->
     <PathMap>$(MSBuildProjectDirectory)=HwBridge</PathMap>
     <ApplicationIcon>Symbole\laeuft.ico</ApplicationIcon>

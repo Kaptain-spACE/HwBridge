@@ -23,8 +23,8 @@ internal static unsafe partial class Symbol
     private static Lage _lage = Lage.Anfang;
     private static int _fragtGerade, _statusOffen, _startetNeu;
 
-    // Verlauf ablegen: einmal je Stunde, nach einem Fehler früher noch einmal.
-    private static readonly TimeSpan AblegenAlle = TimeSpan.FromHours(1), NachFehler = TimeSpan.FromMinutes(5);
+    // Verlauf ablegen: einmal je Stunde, nach einem Fehler oder ohne neue Minuten früher noch einmal.
+    private static readonly TimeSpan AblegenAlle = TimeSpan.FromHours(1), BaldWieder = TimeSpan.FromMinutes(5);
     private static readonly Lock AblageSchloss = new();
     private static long _naechsteAblage;
     private static int _legtGeradeAb;
@@ -210,8 +210,8 @@ internal static unsafe partial class Symbol
         {
             var fehler = JetztAblegen();
             Meldung(fehler is null
-                ? $"Der Verlauf wird ab jetzt jede Stunde gespeichert, eine Datei je Tag:\n{Ablage.Ordner}\n\nDateien, die älter als {Ablage.TageBehalten} Tage sind, werden gelöscht."
-                : $"Das Speichern ist eingeschaltet, hat aber gerade nicht geklappt:\n{fehler}\n\nHwBridge versucht es alle {NachFehler.TotalMinutes:0} Minuten erneut.",
+                ? $"Der Verlauf wird ab jetzt jede Stunde gespeichert, eine Datei je Tag:\n{Ablage.Ordner}\n\nBehalten werden die letzten {Ablage.TageBehalten} Tage mit Aufzeichnung, Älteres wird gelöscht."
+                : $"Das Speichern ist eingeschaltet, hat aber gerade nicht geklappt:\n{fehler}\n\nHwBridge versucht es alle {BaldWieder.TotalMinutes:0} Minuten erneut.",
                 fehler is null ? 0x40u : 0x30u);
         }) { IsBackground = true }.Start();
     }
@@ -240,16 +240,18 @@ internal static unsafe partial class Symbol
         lock (AblageSchloss)
         {
             string? fehler = null;
+            var minuten = 0;
             try
             {
                 var verlauf = Rohr.VerlaufHolenAsync(Rohr.VerlaufName, CancellationToken.None).GetAwaiter().GetResult();
-                Ablage.Speichern(verlauf, Ablage.Ordner, DateTimeOffset.Now);
+                minuten = Ablage.Speichern(verlauf, Ablage.Ordner, DateTimeOffset.Now);
             }
-            catch (NichtBereitException e) { fehler = Lage.Aus(e.Grund).Kurztext; }
-            catch (Exception e) { fehler = e.Message; }
+            catch (Exception e) { fehler = Ablage.Fehlertext(e); }
 
-            _ablageStand = fehler is null ? $"zuletzt {DateTime.Now:HH:mm} Uhr" : $"{DateTime.Now:HH:mm} Uhr fehlgeschlagen: {fehler}";
-            Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)(fehler is null ? AblegenAlle : NachFehler).TotalMilliseconds);
+            // Kurz nach dem Start ist noch keine Minute voll. Dann nicht „gespeichert“ melden und bald wiederkommen.
+            if (fehler is not null) _ablageStand = $"{DateTime.Now:HH:mm} Uhr fehlgeschlagen: {fehler}";
+            else if (minuten > 0) _ablageStand = $"zuletzt {DateTime.Now:HH:mm} Uhr";
+            Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)(minuten > 0 ? AblegenAlle : BaldWieder).TotalMilliseconds);
             return fehler;
         }
     }
@@ -273,6 +275,8 @@ internal static unsafe partial class Symbol
         {
             try
             {
+                // Der Neustart leert den Verlauf im Arbeitsspeicher.
+                if (Ablage.Eingeschaltet) JetztAblegen();
                 using var p = Process.Start(NeustartBefehl());
                 p?.WaitForExit();
                 if (p is { ExitCode: not 0 }) Meldung("HwBridge ließ sich nicht neu starten. Bitte HwBridge-Setup.exe erneut ausführen.", 0x30);

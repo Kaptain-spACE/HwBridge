@@ -48,9 +48,9 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 - **Im Arbeitsspeicher, immer an:** die letzte Stunde mit jeder Messung, dazu 24 Stunden Laufzeit je Minute mit Minimum, Mittel
   und Maximum. Bei 270 Sensoren sind das rund 7 MB. Nach einem Neustart von Windows oder HwBridge beginnt er neu.
 - **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf stündlich speichern“. Das Symbol hängt dann jede
-  Stunde sowie beim Abmelden und Herunterfahren die neuen Minuten an eine CSV-Datei je Tag unter
+  Stunde sowie beim Abmelden, Herunterfahren und Neustarten über das Menü die neuen Minuten an eine CSV-Datei je Tag unter
   `%LOCALAPPDATA%\HwBridge\Verlauf` an (Strichpunkt und Dezimalkomma, für ein deutsches Excel). Ändern sich die Sensoren, beginnt
-  eine weitere Datei (`…-2.csv`). Dateien, die älter als 30 Tage sind, löscht es. Nach einem Absturz fehlt höchstens die Zeit seit dem letzten
+  eine weitere Datei (`…-2.csv`). Es behält die letzten 30 Tage mit Aufzeichnung und löscht ältere Dateien. Nach einem Absturz fehlt höchstens die Zeit seit dem letzten
   Speichern. Ohne das Symbol wird nicht gespeichert.
 - Das Symbol schreibt die Dateien mit den Rechten des Benutzers; der Teil mit Systemrechten schreibt nicht ins Benutzerprofil.
 - Beim Entfernen von HwBridge bleiben die Dateien liegen.

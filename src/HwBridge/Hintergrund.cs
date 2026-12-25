@@ -52,12 +52,18 @@ internal static partial class Hintergrund
             Protokoll.Schreiben("Gestartet.");
             using var uhr = new PeriodicTimer(Takt);
             var letzte = "";
+            var verlaufFehlt = false;
             do
             {
                 var neu = leser.Lesen();
                 verlauf.Aufnehmen(neu);
                 // Ohne Verlauf sind die aktuellen Werte immer noch brauchbar, also weiterlaufen und es sagen.
-                if (verlaufRohr.IsCompleted) neu = neu with { Problems = [.. neu.Problems, SensorLeser.OhneVerlauf] };
+                if (verlaufRohr.IsCompleted)
+                {
+                    if (!verlaufFehlt) Protokoll.Schreiben("Pipe für den Verlauf ausgefallen: " + verlaufRohr.Exception?.GetBaseException().Message);
+                    verlaufFehlt = true;
+                    neu = neu with { Problems = [.. neu.Problems, SensorLeser.OhneVerlauf] };
+                }
                 Volatile.Write(ref stand, neu);
 
                 var probleme = string.Join(" | ", neu.Problems);

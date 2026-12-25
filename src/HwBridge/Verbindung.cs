@@ -21,8 +21,9 @@ internal static class Verbindung
 
     public static int Trennen()
     {
+        var ergebnis = Alle(eintragen: false);
         Ablage.SchalterEntfernen();
-        return (int)Alle(eintragen: false);
+        return (int)ergebnis;
     }
 
     private static Ergebnis Alle(bool eintragen)
