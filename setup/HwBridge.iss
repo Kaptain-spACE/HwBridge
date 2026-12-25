@@ -258,8 +258,8 @@ end;
 procedure CurStepChanged(Schritt: TSetupStep);
 begin
   if Schritt = ssInstall then begin
+    SymbolSchliessen; { zuerst: Es speichert dabei noch den Verlauf und braucht dafür den Hintergrundteil }
     if Ausfuehren(ExpandConstant('{sys}\schtasks.exe'), '/end /tn HwBridge') = 0 then Sleep(2000); { bis der alte Teil seine Dateien freigibt }
-    SymbolSchliessen;
     AltesWegraeumen;
   end;
   if Schritt = ssPostInstall then Einrichten;

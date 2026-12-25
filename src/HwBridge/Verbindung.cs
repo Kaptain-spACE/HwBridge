@@ -19,7 +19,11 @@ internal static class Verbindung
 
     public static int Verbinden() => (int)Alle(eintragen: true);
 
-    public static int Trennen() => (int)Alle(eintragen: false);
+    public static int Trennen()
+    {
+        Ablage.SchalterEntfernen();
+        return (int)Alle(eintragen: false);
+    }
 
     private static Ergebnis Alle(bool eintragen)
     {

@@ -68,6 +68,7 @@ internal sealed record Lage(bool Frisch, string Kurztext, string Bericht)
         SensorLeser.OhneRechte => "Läuft ohne Adminrechte, CPU und Mainboard sind nicht lesbar.",
         SensorLeser.OhneTreiber => "Der Treiber PawnIO fehlt, CPU und Mainboard sind nicht lesbar.",
         SensorLeser.OhneCpuTemperatur => "Die CPU-Temperatur ist nicht lesbar.",
+        SensorLeser.OhneVerlauf => "Der Verlauf ist nicht verfügbar. „Neu starten“ hilft meistens.",
         _ when problem.StartsWith(SensorLeser.Lesefehler, StringComparison.Ordinal) =>
             "Lesefehler: " + problem[SensorLeser.Lesefehler.Length..],
         _ => problem,

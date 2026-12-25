@@ -6,8 +6,8 @@ Sensoren, Komponenten, BIOS, Treiber und laufende Programme. Nur lesend, nur lok
 **Setup und Einrichtung: [hilpoltsteiner.eu/hwbridge](https://hilpoltsteiner.eu/hwbridge/)**
 
 **Grundsatz:** Wir stellen nur die Schnittstelle, alles andere macht die KI. Nicht im Programm sind
-Bewertungen, Warnungen, gespeicherter Verlauf, Messwertanzeige und Lüftersteuerung. Die einzige Oberfläche ist das
-Symbol neben der Uhr, das nur sagt, ob HwBridge läuft.
+Bewertungen, Warnungen, Messwertanzeige und Lüftersteuerung. Die einzige Oberfläche ist das
+Symbol neben der Uhr: Es sagt, ob HwBridge läuft, und schaltet das Speichern des Verlaufs ein und aus.
 
 ## Abfragen
 
@@ -17,6 +17,7 @@ Symbol neben der Uhr, das nur sagt, ob HwBridge läuft.
 | `list_sensors` | Alle Geräte und Sensornamen |
 | `read_sensors` | Aktuelle Werte nach Typ und Einheit gruppiert, auf Wunsch mit Minimum, Maximum und Mittel seit Start |
 | `sample_sensors` | Beobachtet ausgewählte Sensoren 2 bis 30 Sekunden |
+| `sensor_history` | Verlauf ausgewählter Sensoren mit Uhrzeiten, bis 24 Stunden zurück |
 | `components` | CPU, Mainboard, BIOS, RAM, Grafikkarten mit ihren Monitoren, Laufwerke, Windows |
 | `drivers` | Treiber mit Hersteller, Version und Datum |
 | `processes` | Laufende Programme mit CPU-Anteil, Arbeitsspeicher und Pfad |
@@ -29,18 +30,30 @@ Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Pr
 
 - `HwBridge.exe hintergrund <Benutzer-SID>` läuft als Systemkonto in der geplanten Aufgabe „HwBridge“ ab der Anmeldung.
   Liest alle 2 Sekunden (RAM-Riegel alle 10, Laufwerke jede Minute) und schreibt den letzten Stand in eine Named Pipe.
-  Nimmt selbst keine Eingaben an.
+  Nimmt selbst keine Eingaben an. Den Verlauf hält er im Arbeitsspeicher und gibt ihn über eine zweite Pipe heraus.
 - `HwBridge.exe mcp` wird vom KI-Programm gestartet, läuft ohne Adminrechte und holt den Stand aus der Pipe.
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
 - `HwBridge.exe symbol` zeigt neben der Uhr einen Chip: grün mit frischen Werten, sonst grau. Läuft ohne Adminrechte in der
-  geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Symbol
-  ausblenden. Wieder einblenden: Startmenü, „HwBridge-Symbol einblenden“. Gezeichnet mit
+  geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Verlauf
+  stündlich speichern, Gespeicherte Verläufe öffnen, Symbol ausblenden. Wieder einblenden: Startmenü, „HwBridge-Symbol einblenden“. Gezeichnet mit
   `werkzeug/symbol-zeichnen.py`. Windows 11 versteckt neue Symbole: einblenden unter Einstellungen → Personalisierung →
   Taskleiste → Weitere Taskleistensymbole.
 
 Voraussetzungen: Windows 10 ab Fassung 1809 oder Windows 11 mit x64-Prozessor. Den Treiber [PawnIO](https://pawnio.eu) holt
 das Setup, wenn er fehlt.
 Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0).
+
+## Verlauf
+
+- **Im Arbeitsspeicher, immer an:** die letzte Stunde mit jeder Messung, dazu 24 Stunden Laufzeit je Minute mit Minimum, Mittel
+  und Maximum. Bei 270 Sensoren sind das rund 7 MB. Nach einem Neustart von Windows oder HwBridge beginnt er neu.
+- **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf stündlich speichern“. Das Symbol hängt dann jede
+  Stunde sowie beim Abmelden und Herunterfahren die neuen Minuten an eine CSV-Datei je Tag unter
+  `%LOCALAPPDATA%\HwBridge\Verlauf` an (Strichpunkt und Dezimalkomma, für ein deutsches Excel). Ändern sich die Sensoren, beginnt
+  eine weitere Datei (`…-2.csv`). Dateien, die älter als 30 Tage sind, löscht es. Nach einem Absturz fehlt höchstens die Zeit seit dem letzten
+  Speichern. Ohne das Symbol wird nicht gespeichert.
+- Das Symbol schreibt die Dateien mit den Rechten des Benutzers; der Teil mit Systemrechten schreibt nicht ins Benutzerprofil.
+- Beim Entfernen von HwBridge bleiben die Dateien liegen.
 
 ## Sicherheit
 

@@ -10,15 +10,18 @@ namespace HwBridge;
 /// <summary>
 /// Die interne Verbindung zwischen Hintergrundteil und MCP-Teil: eine Named Pipe.
 /// Der Hintergrundteil läuft als Systemkonto und nimmt deshalb bewusst KEINE Eingaben an. Er schreibt
-/// jedem Verbundenen den letzten Schnappschuss und trennt.
+/// jedem Verbundenen, was er hat, und trennt. Der Verlauf hat eine eigene Pipe, weil niemand sagen kann, was er möchte.
 /// </summary>
 internal static partial class Rohr
 {
-    public const string Name = "HwBridge.v1";
+    public const string Name = "HwBridge.v1", VerlaufName = "HwBridge.Verlauf.v1";
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(5);
 
-    public static async Task BedienenAsync(
-        string name, SecurityIdentifier leser, Func<Schnappschuss?> quelle, CancellationToken ende)
+    public static Task BedienenAsync(string name, SecurityIdentifier leser, Func<Schnappschuss?> quelle, CancellationToken ende) =>
+        BytesBedienenAsync(name, leser, () => quelle() is { } stand ? JsonSerializer.SerializeToUtf8Bytes(stand, Json.Optionen) : null, ende);
+
+    public static async Task BytesBedienenAsync(
+        string name, SecurityIdentifier leser, Func<byte[]?> quelle, CancellationToken ende)
     {
         await using var rohr = Erstellen(name, leser);
         while (!ende.IsCancellationRequested)
@@ -26,11 +29,11 @@ internal static partial class Rohr
             try
             {
                 await rohr.WaitForConnectionAsync(ende);
-                if (quelle() is { } stand)
+                if (quelle() is { } daten)
                 {
                     using var frist = CancellationTokenSource.CreateLinkedTokenSource(ende);
                     frist.CancelAfter(Frist);
-                    await rohr.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(stand, Json.Optionen), frist.Token);
+                    await rohr.WriteAsync(daten, frist.Token);
                     // Ohne diese Wartezeit verwirft das Trennen, was noch nicht gelesen ist. Wer nicht
                     // liest, wird nach der Frist getrennt; das beendet auch das Warten.
                     var gelesen = Task.Run(rohr.WaitForPipeDrain, CancellationToken.None);
@@ -116,7 +119,20 @@ internal static partial class Rohr
     private static NichtBereitException NochKeineWerte() =>
         new("The background reader has just started and has no readings yet. Try again in a few seconds.", Hindernis.NochKeineWerte);
 
-    public static async Task<Schnappschuss> HolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true)
+    internal static NichtBereitException AndereFassung() =>
+        new("The background reader and the MCP server have different versions. Run HwBridge-Setup.exe again and restart the client.", Hindernis.AndereFassung);
+
+    public static Task<Schnappschuss> HolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true) =>
+        HolenAsync(name, daten =>
+        {
+            var stand = JsonSerializer.Deserialize<Schnappschuss>(daten, Json.Optionen)!;
+            return stand.Schema == Schnappschuss.AktuellesSchema ? stand : throw AndereFassung();
+        }, ende, herkunftPruefen);
+
+    public static Task<Aufzeichnung> VerlaufHolenAsync(string name, CancellationToken ende, bool herkunftPruefen = true) =>
+        HolenAsync(name, Aufzeichnung.Aus, ende, herkunftPruefen);
+
+    private static async Task<T> HolenAsync<T>(string name, Func<byte[], T> lesen, CancellationToken ende, bool herkunftPruefen)
     {
         using var frist = CancellationTokenSource.CreateLinkedTokenSource(ende);
         frist.CancelAfter(Frist);
@@ -129,10 +145,7 @@ internal static partial class Rohr
             await rohr.CopyToAsync(puffer, frist.Token);
             if (puffer.Length == 0)
                 throw NochKeineWerte();
-            var stand = JsonSerializer.Deserialize<Schnappschuss>(puffer.ToArray(), Json.Optionen)!;
-            if (stand.Schema != Schnappschuss.AktuellesSchema)
-                throw new NichtBereitException("The background reader and the MCP server have different versions. Run HwBridge-Setup.exe again and restart the client.", Hindernis.AndereFassung);
-            return stand;
+            return lesen(puffer.ToArray());
         }
         catch (Exception e) when (
             (e is OperationCanceledException && !ende.IsCancellationRequested) ||

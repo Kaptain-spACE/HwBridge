@@ -121,6 +121,7 @@ internal sealed partial class SensorLeser : IDisposable
     public const string OhneRechte = "The background reader runs without administrator rights; CPU and mainboard sensors are unavailable.";
     public const string OhneTreiber = "The PawnIO driver is not installed; CPU and mainboard sensors are unavailable.";
     public const string OhneCpuTemperatur = "No CPU temperature could be read.";
+    public const string OhneVerlauf = "The history of sensor values is unavailable; current values are not affected.";
     public const string Lesefehler = "Read error: ";
 
     /// <summary>Sagt offen, was fehlt, damit eine leere Antwort nicht wie „alles gut" aussieht.</summary>

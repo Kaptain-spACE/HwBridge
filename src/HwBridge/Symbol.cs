@@ -12,7 +12,7 @@ namespace HwBridge;
 internal static unsafe partial class Symbol
 {
     public const string Fensterklasse = "HwBridge.Symbol";
-    public const uint StatusAnzeigen = 1, NeuStarten = 2, Ausblenden = 3;
+    public const uint StatusAnzeigen = 1, NeuStarten = 2, Ausblenden = 3, Ablegen = 4, OrdnerOeffnen = 5;
 
     private const uint KlickNachricht = 0x8001, NeueLageNachricht = 0x8002;
     private const uint AbfrageAlleMs = 5000;
@@ -22,6 +22,13 @@ internal static unsafe partial class Symbol
     private static bool _angemeldet;
     private static Lage _lage = Lage.Anfang;
     private static int _fragtGerade, _statusOffen, _startetNeu;
+
+    // Verlauf ablegen: einmal je Stunde, nach einem Fehler früher noch einmal.
+    private static readonly TimeSpan AblegenAlle = TimeSpan.FromHours(1), NachFehler = TimeSpan.FromMinutes(5);
+    private static readonly Lock AblageSchloss = new();
+    private static long _naechsteAblage;
+    private static int _legtGeradeAb;
+    private static string _ablageStand = "noch nicht gespeichert";
 
     public static int Laufen()
     {
@@ -68,6 +75,10 @@ internal static unsafe partial class Symbol
             {
                 case 0x0113: // WM_TIMER
                     Abfragen();
+                    AblegenWennFaellig();
+                    return 0;
+                case 0x0016: // WM_ENDSESSION: Windows wird beendet oder der Benutzer abgemeldet
+                    if (w != 0) LetzteAblage();
                     return 0;
                 case NeueLageNachricht:
                     Zeigen();
@@ -85,6 +96,7 @@ internal static unsafe partial class Symbol
                     return 0;
                 case 0x0002: // WM_DESTROY
                     Abmelden();
+                    LetzteAblage();
                     PostQuitMessage(0);
                     return 0;
             }
@@ -156,6 +168,9 @@ internal static unsafe partial class Symbol
         AppendMenu(menue, 0, StatusAnzeigen, "Status anzeigen");
         AppendMenu(menue, 0, NeuStarten, "Neu starten");
         AppendMenu(menue, 0x800, 0, null);
+        AppendMenu(menue, Ablage.Eingeschaltet ? 0x8u : 0, Ablegen, "Verlauf stündlich speichern"); // mit Häkchen
+        AppendMenu(menue, Directory.Exists(Ablage.Ordner) ? 0 : 0x1u, OrdnerOeffnen, "Gespeicherte Verläufe öffnen"); // sonst grau
+        AppendMenu(menue, 0x800, 0, null);
         AppendMenu(menue, 0, Ausblenden, "Symbol ausblenden");
         SetMenuDefaultItem(menue, StatusAnzeigen, 0);
         // Ohne Vordergrund bliebe das Menü offen, wenn man daneben klickt.
@@ -171,7 +186,71 @@ internal static unsafe partial class Symbol
         {
             case StatusAnzeigen: Status(); break;
             case NeuStarten: Neustart(); break;
-            case Ausblenden: DestroyWindow(_fenster); break;
+            case Ausblenden:
+                // Das Symbol legt den Verlauf ab; ohne den Hinweis hörte das unbemerkt auf.
+                const int ja = 6;
+                if (!Ablage.Eingeschaltet || MessageBox(_fenster, "Ohne das Symbol wird der Verlauf bis zur nächsten Anmeldung nicht mehr gespeichert.\n\nTrotzdem ausblenden?",
+                    "HwBridge", 0x4 | 0x30 | 0x100 | 0x10000) == ja) DestroyWindow(_fenster);
+                break;
+            case Ablegen: AblageUmschalten(); break;
+            case OrdnerOeffnen:
+                Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), Ablage.Ordner)?.Dispose();
+                break;
+        }
+    }
+
+    private static void AblageUmschalten()
+    {
+        var an = !Ablage.Eingeschaltet;
+        Ablage.Eingeschaltet = an;
+        if (!an) return;
+        // Sofort zeigen, dass es klappt, statt erst in einer Stunde.
+        Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)AblegenAlle.TotalMilliseconds);
+        new Thread(() =>
+        {
+            var fehler = JetztAblegen();
+            Meldung(fehler is null
+                ? $"Der Verlauf wird ab jetzt jede Stunde gespeichert, eine Datei je Tag:\n{Ablage.Ordner}\n\nDateien, die älter als {Ablage.TageBehalten} Tage sind, werden gelöscht."
+                : $"Das Speichern ist eingeschaltet, hat aber gerade nicht geklappt:\n{fehler}\n\nHwBridge versucht es alle {NachFehler.TotalMinutes:0} Minuten erneut.",
+                fehler is null ? 0x40u : 0x30u);
+        }) { IsBackground = true }.Start();
+    }
+
+    private static void AblegenWennFaellig()
+    {
+        if (Environment.TickCount64 < Volatile.Read(ref _naechsteAblage) || !Ablage.Eingeschaltet) return;
+        if (Interlocked.Exchange(ref _legtGeradeAb, 1) == 1) return;
+        _ = Task.Run(() =>
+        {
+            try { JetztAblegen(); }
+            finally { Volatile.Write(ref _legtGeradeAb, 0); }
+        });
+    }
+
+    /// <summary>Beim Beenden: sonst fehlten die Minuten seit der letzten vollen Stunde.</summary>
+    private static void LetzteAblage()
+    {
+        // Windows wartet beim Herunterfahren nur etwa fünf Sekunden.
+        if (Ablage.Eingeschaltet) Task.Run(JetztAblegen).Wait(TimeSpan.FromSeconds(4));
+    }
+
+    /// <summary>Liefert den Fehlertext, null bei Erfolg.</summary>
+    private static string? JetztAblegen()
+    {
+        lock (AblageSchloss)
+        {
+            string? fehler = null;
+            try
+            {
+                var verlauf = Rohr.VerlaufHolenAsync(Rohr.VerlaufName, CancellationToken.None).GetAwaiter().GetResult();
+                Ablage.Speichern(verlauf, Ablage.Ordner, DateTimeOffset.Now);
+            }
+            catch (NichtBereitException e) { fehler = Lage.Aus(e.Grund).Kurztext; }
+            catch (Exception e) { fehler = e.Message; }
+
+            _ablageStand = fehler is null ? $"zuletzt {DateTime.Now:HH:mm} Uhr" : $"{DateTime.Now:HH:mm} Uhr fehlgeschlagen: {fehler}";
+            Volatile.Write(ref _naechsteAblage, Environment.TickCount64 + (long)(fehler is null ? AblegenAlle : NachFehler).TotalMilliseconds);
+            return fehler;
         }
     }
 
@@ -181,7 +260,8 @@ internal static unsafe partial class Symbol
         // Eigener Thread, damit das Symbol weiterläuft, solange das Fenster offen ist.
         new Thread(() =>
         {
-            Meldung(Volatile.Read(ref _lage).Bericht, 0x40);
+            var ablage = Ablage.Eingeschaltet ? $"an, {Volatile.Read(ref _ablageStand)}" : "aus";
+            Meldung($"{Volatile.Read(ref _lage).Bericht}\n\nVerlauf stündlich speichern: {ablage}", 0x40);
             Volatile.Write(ref _statusOffen, 0);
         }) { IsBackground = true }.Start();
     }

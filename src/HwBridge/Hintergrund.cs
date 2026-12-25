@@ -43,6 +43,9 @@ internal static partial class Hintergrund
             return 3;
         }
 
+        var verlauf = new Verlauf();
+        var verlaufRohr = Rohr.BytesBedienenAsync(Rohr.VerlaufName, darfLesen, () => verlauf.Auszug()?.AlsBytes(), ende.Token);
+
         try
         {
             using var leser = new SensorLeser(Takt);
@@ -52,6 +55,9 @@ internal static partial class Hintergrund
             do
             {
                 var neu = leser.Lesen();
+                verlauf.Aufnehmen(neu);
+                // Ohne Verlauf sind die aktuellen Werte immer noch brauchbar, also weiterlaufen und es sagen.
+                if (verlaufRohr.IsCompleted) neu = neu with { Problems = [.. neu.Problems, SensorLeser.OhneVerlauf] };
                 Volatile.Write(ref stand, neu);
 
                 var probleme = string.Join(" | ", neu.Problems);
