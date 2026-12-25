@@ -153,7 +153,7 @@ internal static partial class Rohr
         {
             throw new NichtBereitException(
                 "The background sensor reader is not reachable. It is the scheduled task 'HwBridge' and normally starts " +
-                "at logon. The user can start it in a terminal with administrator rights: schtasks /run /tn HwBridge . Sensor values are unknown until then. " +
+                "at logon. The user may have ended it on purpose. They can start it with the Start menu entry 'HwBridge starten', which asks for administrator rights. Sensor values are unknown until then. " +
                 $"({e.GetType().Name})", Hindernis.NichtErreichbar);
         }
     }

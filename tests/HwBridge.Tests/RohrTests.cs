@@ -146,6 +146,6 @@ public class RohrOhneServerTests : RohrTestBasis
     public async Task Ohne_Hintergrundteil_kommt_eine_verstaendliche_Meldung()
     {
         var e = await Assert.ThrowsAsync<NichtBereitException>(() => Rohr.HolenAsync(_name, CancellationToken.None, herkunftPruefen: false));
-        Assert.Contains("schtasks /run", e.Message);
+        Assert.Contains("'HwBridge starten'", e.Message); // heißt im Setup genauso
     }
 }

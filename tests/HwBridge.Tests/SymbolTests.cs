@@ -121,4 +121,24 @@ public class SymbolTests
             Assert.True(File.Exists(programm));
         }
     }
+
+    [Fact]
+    public void Als_laufende_Messung_zaehlt_nur_ein_Prozess_ohne_Bildschirm()
+    {
+        Assert.True(Symbol.MessungLaeuft("svchost"));   // Windows-Dienste, ohne Adminrechte sichtbar
+        Assert.False(Symbol.MessungLaeuft("explorer")); // läuft beim Benutzer
+        Assert.False(Symbol.MessungLaeuft("gibt-es-nicht"));
+    }
+
+    [Theory]
+    [InlineData("/run")]
+    [InlineData("/end")]
+    public void Starten_und_Beenden_rufen_nur_die_Aufgabenplanung_von_Windows_auf(string was)
+    {
+        var b = Symbol.AufgabenBefehl(was);
+        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "schtasks.exe"), b.FileName);
+        Assert.True(File.Exists(b.FileName));
+        Assert.Equal("runas", b.Verb);
+        Assert.Equal(was + " /tn HwBridge", b.Arguments);
+    }
 }

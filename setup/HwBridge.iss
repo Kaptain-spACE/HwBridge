@@ -41,7 +41,11 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Source: "..\dist\programm\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\HwBridge-Symbol einblenden"; Filename: "{app}\HwBridge.exe"; Parameters: "symbol"
+Name: "{autoprograms}\HwBridge starten"; Filename: "{app}\HwBridge.exe"; Parameters: "starten"
+
+[InstallDelete]
+; So hieß der Eintrag bis 0.6.1.
+Type: files; Name: "{autoprograms}\HwBridge-Symbol einblenden.lnk"
 
 [Run]
 Filename: "ms-settings:taskbar"; Description: "Taskleisten-Einstellungen öffnen, um das Symbol einzublenden"; Flags: shellexec nowait postinstall skipifsilent unchecked

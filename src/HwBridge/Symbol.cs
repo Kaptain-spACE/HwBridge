@@ -12,7 +12,7 @@ namespace HwBridge;
 internal static unsafe partial class Symbol
 {
     public const string Fensterklasse = "HwBridge.Symbol";
-    public const uint StatusAnzeigen = 1, NeuStarten = 2, Ausblenden = 3, Ablegen = 4, OrdnerOeffnen = 5;
+    public const uint StatusAnzeigen = 1, NeuStarten = 2, Ausblenden = 3, Ablegen = 4, OrdnerOeffnen = 5, Beenden = 6;
 
     private const uint KlickNachricht = 0x8001, NeueLageNachricht = 0x8002;
     private const uint AbfrageAlleMs = 5000;
@@ -21,7 +21,8 @@ internal static unsafe partial class Symbol
     private static uint _leisteNeu;
     private static bool _angemeldet;
     private static Lage _lage = Lage.Anfang;
-    private static int _fragtGerade, _statusOffen, _startetNeu;
+    private static int _fragtGerade, _statusOffen, _schaltetGerade;
+    private static volatile bool _beendet;
 
     // Verlauf ablegen: einmal je Stunde, nach einem Fehler oder ohne neue Minuten früher noch einmal.
     private static readonly TimeSpan AblegenAlle = TimeSpan.FromHours(1), BaldWieder = TimeSpan.FromMinutes(5);
@@ -30,10 +31,16 @@ internal static unsafe partial class Symbol
     private static int _legtGeradeAb;
     private static string _ablageStand = "noch nicht gespeichert";
 
-    public static int Laufen()
+    /// <param name="starten">Aufruf aus dem Startmenü: startet die Messung, falls sie nicht läuft.</param>
+    public static int Laufen(bool starten)
     {
         using var nurEinmal = new Mutex(true, @"Local\HwBridge.Symbol", out var erster);
-        if (!erster) return 0;
+        if (!erster)
+        {
+            // Das Symbol ist schon da und merkt innerhalb von Sekunden selbst, dass wieder gemessen wird.
+            if (starten) MessungStarten();
+            return 0;
+        }
 
         // Scharf auf jedem Bildschirm (Per-Monitor V2).
         SetProcessDpiAwarenessContext(-4);
@@ -56,6 +63,7 @@ internal static unsafe partial class Symbol
         Zeigen();
         SetTimer(_fenster, 1, AbfrageAlleMs, 0);
         Abfragen();
+        if (starten) Schalten("starten", MessungStarten);
 
         MSG m;
         while (GetMessage(&m, 0, 0, 0) > 0)
@@ -172,6 +180,7 @@ internal static unsafe partial class Symbol
         AppendMenu(menue, Directory.Exists(Ablage.Ordner) ? 0 : 0x1u, OrdnerOeffnen, "Gespeicherte Verläufe öffnen"); // sonst grau
         AppendMenu(menue, 0x800, 0, null);
         AppendMenu(menue, 0, Ausblenden, "Symbol ausblenden");
+        AppendMenu(menue, 0, Beenden, "Beenden");
         SetMenuDefaultItem(menue, StatusAnzeigen, 0);
         // Ohne Vordergrund bliebe das Menü offen, wenn man daneben klickt.
         SetForegroundWindow(fenster);
@@ -185,7 +194,8 @@ internal static unsafe partial class Symbol
         switch (befehl)
         {
             case StatusAnzeigen: Status(); break;
-            case NeuStarten: Neustart(); break;
+            case NeuStarten: Schalten("neu starten", Neustart); break;
+            case Beenden: Schalten("beenden", AllesBeenden); break;
             case Ausblenden:
                 // Das Symbol legt den Verlauf ab; ohne den Hinweis hörte das unbemerkt auf.
                 const int ja = 6;
@@ -231,7 +241,7 @@ internal static unsafe partial class Symbol
     private static void LetzteAblage()
     {
         // Windows wartet beim Herunterfahren nur etwa fünf Sekunden.
-        if (Ablage.Eingeschaltet) Task.Run(JetztAblegen).Wait(TimeSpan.FromSeconds(4));
+        if (Ablage.Eingeschaltet && !_beendet) Task.Run(JetztAblegen).Wait(TimeSpan.FromSeconds(4));
     }
 
     /// <summary>Liefert den Fehlertext, null bei Erfolg.</summary>
@@ -268,48 +278,100 @@ internal static unsafe partial class Symbol
         }) { IsBackground = true }.Start();
     }
 
-    private static void Neustart()
+    /// <summary>Starten, Neustarten oder Beenden im Hintergrund, damit das Symbol bedienbar bleibt. Immer nur eines davon.</summary>
+    private static void Schalten(string was, Action schritt)
     {
-        if (Interlocked.Exchange(ref _startetNeu, 1) == 1) return;
+        if (Interlocked.Exchange(ref _schaltetGerade, 1) == 1) return;
         new Thread(() =>
         {
-            try
-            {
-                // Der Neustart leert den Verlauf im Arbeitsspeicher.
-                if (Ablage.Eingeschaltet) JetztAblegen();
-                using var p = Process.Start(NeustartBefehl());
-                p?.WaitForExit();
-                if (p is { ExitCode: not 0 }) Meldung("HwBridge ließ sich nicht neu starten. Bitte HwBridge-Setup.exe erneut ausführen.", 0x30);
-                Abfragen();
-            }
-            catch (Win32Exception e) when (e.NativeErrorCode == 1223)
-            {
-                // Admin-Abfrage abgelehnt: nichts tun.
-            }
-            catch (Exception e)
-            {
-                Meldung("HwBridge ließ sich nicht neu starten.\n" + e.Message, 0x30);
-            }
-            finally
-            {
-                Volatile.Write(ref _startetNeu, 0);
-            }
+            try { schritt(); }
+            catch (Exception e) { Meldung($"HwBridge ließ sich nicht {was}.\n{e.Message}", 0x30); }
+            finally { Volatile.Write(ref _schaltetGerade, 0); }
         }) { IsBackground = true }.Start();
     }
 
+    private static void Neustart()
+    {
+        // Der Neustart leert den Verlauf im Arbeitsspeicher.
+        if (Ablage.Eingeschaltet) JetztAblegen();
+        if (MitAdminrechten(NeustartBefehl()) is not (null or 0))
+            Meldung("HwBridge ließ sich nicht neu starten. Bitte HwBridge-Setup.exe erneut ausführen.", 0x30);
+        Abfragen();
+    }
+
+    private static void MessungStarten()
+    {
+        if (MessungLaeuft()) return; // ohne unnötige Admin-Abfrage
+        if (MitAdminrechten(AufgabenBefehl("/run")) is not (null or 0))
+            Meldung("HwBridge ließ sich nicht starten. Bitte HwBridge-Setup.exe erneut ausführen.", 0x30);
+        if (_fenster != 0) Abfragen();
+    }
+
+    private static void AllesBeenden()
+    {
+        if (MessungLaeuft())
+        {
+            // Vorher, denn mit der Messung verschwindet der Verlauf im Arbeitsspeicher.
+            if (Ablage.Eingeschaltet) JetztAblegen();
+            var ergebnis = MitAdminrechten(AufgabenBefehl("/end"));
+            if (ergebnis is null) return; // Admin-Abfrage abgelehnt: Alles läuft weiter.
+            if (ergebnis != 0)
+            {
+                Meldung("HwBridge ließ sich nicht beenden.", 0x30);
+                return;
+            }
+        }
+        _beendet = true;
+        PostMessage(_fenster, 0x0010, 0, 0); // WM_CLOSE
+    }
+
     /// <summary>
-    /// Der einzige Befehl, der Adminrechte bekommt. Deshalb nur volle Pfade aus dem Windows-Ordner und
-    /// "/d": Ohne das führte cmd.exe einen Autostart-Befehl aus, den jedes Programm des Benutzers eintragen kann.
+    /// Am Prozess erkannt, nicht an der Pipe: Auch eine Messung, die hängt und nicht mehr antwortet, muss sich beenden lassen.
+    /// In Sitzung 0 laufen nur Dienste und Aufgaben ohne Bildschirm, bei HwBridge also nur der Hintergrundteil.
+    /// </summary>
+    internal static bool MessungLaeuft(string programm = "HwBridge")
+    {
+        var alle = Process.GetProcessesByName(programm);
+        try { return alle.Any(p => p.SessionId == 0); }
+        finally { foreach (var p in alle) p.Dispose(); }
+    }
+
+    /// <summary>Liefert das Ergebnis des Befehls, null bei abgelehnter Admin-Abfrage.</summary>
+    private static int? MitAdminrechten(ProcessStartInfo befehl)
+    {
+        try
+        {
+            using var p = Process.Start(befehl)!;
+            p.WaitForExit();
+            return p.ExitCode;
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Dieser und <see cref="AufgabenBefehl"/> sind die einzigen Befehle mit Adminrechten. Deshalb nur volle Pfade aus dem
+    /// Windows-Ordner und "/d": Ohne das führte cmd.exe einen Autostart-Befehl aus, den jedes Programm des Benutzers eintragen kann.
     /// </summary>
     internal static ProcessStartInfo NeustartBefehl()
     {
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var aufgaben = Path.Combine(system, "schtasks.exe");
         var warten = Path.Combine(system, "ping.exe");
-        return new ProcessStartInfo(Path.Combine(system, "cmd.exe"))
+        // Die kurze Pause lässt den alten Teil enden, sonst ignoriert Windows den neuen Start.
+        return AlsAdmin("cmd.exe", $"/d /c {aufgaben} /end /tn {Einrichtung.Dienst} & {warten} -n 3 127.0.0.1 >nul & {aufgaben} /run /tn {Einrichtung.Dienst}");
+    }
+
+    /// <param name="was">/run oder /end</param>
+    internal static ProcessStartInfo AufgabenBefehl(string was) => AlsAdmin("schtasks.exe", $"{was} /tn {Einrichtung.Dienst}");
+
+    private static ProcessStartInfo AlsAdmin(string programm, string argumente)
+    {
+        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        return new ProcessStartInfo(Path.Combine(system, programm), argumente)
         {
-            // Die kurze Pause lässt den alten Teil enden, sonst ignoriert Windows den neuen Start.
-            Arguments = $"/d /c {aufgaben} /end /tn HwBridge & {warten} -n 3 127.0.0.1 >nul & {aufgaben} /run /tn HwBridge",
             WorkingDirectory = system,
             UseShellExecute = true,
             Verb = "runas",

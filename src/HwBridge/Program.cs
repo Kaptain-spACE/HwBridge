@@ -33,10 +33,12 @@ switch (args)
         }
         return 11;
 
-    case ["symbol"]:
+    // "starten" ruft das Startmenü auf, "symbol" die geplante Aufgabe. Nur "starten" darf nach Adminrechten fragen:
+    // Bei der Anmeldung starten beide Teile gleichzeitig, und das Symbol kann schneller sein.
+    case ["symbol" or "starten"]:
         // Fenster und Admin-Abfrage brauchen einen STA-Thread.
         var ergebnis = 0;
-        var faden = new Thread(() => ergebnis = Symbol.Laufen());
+        var faden = new Thread(() => ergebnis = Symbol.Laufen(starten: args is ["starten"]));
         faden.SetApartmentState(ApartmentState.STA);
         faden.Start();
         faden.Join();

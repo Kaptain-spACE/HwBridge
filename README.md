@@ -35,7 +35,8 @@ Eine .exe mit drei Aufgaben (vier weitere Aufrufe nutzt nur das Setup, siehe `Pr
   Komponenten, Treiber und Programme liest dieser Teil direkt aus Windows.
 - `HwBridge.exe symbol` zeigt neben der Uhr einen Chip: grün mit frischen Werten, sonst grau. Läuft ohne Adminrechte in der
   geplanten Aufgabe „HwBridge Symbol“ ab der Anmeldung. Menü: Status anzeigen, Neu starten (mit Admin-Abfrage), Verlauf
-  stündlich speichern, Gespeicherte Verläufe öffnen, Symbol ausblenden. Wieder einblenden: Startmenü, „HwBridge-Symbol einblenden“. Gezeichnet mit
+  stündlich speichern, Gespeicherte Verläufe öffnen, Symbol ausblenden (gemessen wird weiter), Beenden (stoppt auch die Messung, mit Admin-Abfrage). Beides gilt
+  bis zur nächsten Anmeldung; früher geht es über das Startmenü, „HwBridge starten“ (`HwBridge.exe starten`). Gezeichnet mit
   `werkzeug/symbol-zeichnen.py`. Windows 11 versteckt neue Symbole: einblenden unter Einstellungen → Personalisierung →
   Taskleiste → Weitere Taskleistensymbole.
 
@@ -48,7 +49,7 @@ Die Sensoren liest [LibreHardwareMonitorLib](https://github.com/LibreHardwareMon
 - **Im Arbeitsspeicher, immer an:** die letzte Stunde mit jeder Messung, dazu 24 Stunden Laufzeit je Minute mit Minimum, Mittel
   und Maximum. Bei 270 Sensoren sind das rund 7 MB. Nach einem Neustart von Windows oder HwBridge beginnt er neu.
 - **Auf der Festplatte, nur auf Wunsch:** Rechtsklick auf das Symbol → „Verlauf stündlich speichern“. Das Symbol hängt dann jede
-  Stunde sowie beim Abmelden, Herunterfahren und Neustarten über das Menü die neuen Minuten an eine CSV-Datei je Tag unter
+  Stunde, beim Abmelden, Herunterfahren sowie beim Neustarten und Beenden über das Menü die neuen Minuten an eine CSV-Datei je Tag unter
   `%LOCALAPPDATA%\HwBridge\Verlauf` an (Strichpunkt und Dezimalkomma, für ein deutsches Excel). Ändern sich die Sensoren, beginnt
   eine weitere Datei (`…-2.csv`). Es behält die letzten 30 Tage mit Aufzeichnung und löscht ältere Dateien. Nach einem Absturz fehlt höchstens die Zeit seit dem letzten
   Speichern. Ohne das Symbol wird nicht gespeichert.
